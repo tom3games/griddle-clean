@@ -1,0 +1,11 @@
+- snd/crack1.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/crack2.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/crack3.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/clang2.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/bin1.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/fall1.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/splash1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/splash2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/clang1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/wind.mp3: Wind / IgnasD / CC0
+- snd/crowd.mp3: Crowd Shouting/Speaking Ambience / StarNinjas / CC0
