@@ -123,6 +123,10 @@ svg{display:block}
 #rlang{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 10px)}
 #boot-err{position:fixed;inset:auto 8px 8px 8px;z-index:99;background:#fff;color:#b00;font:12px/1.4 monospace;white-space:pre-wrap;padding:10px;border-radius:8px}
 @media (max-height:620px){#start .mid{top:calc(env(safe-area-inset-top) + 8%)}#start .sub{display:none}.btn{height:50px}}
+/* 低い画面・X の中（402x690）でスタートの広告が題名にぶつからないよう詰める（2026-12-19 ad-check） */
+@media (max-height:740px){#start .mid{top:calc(env(safe-area-inset-top) + 5%)}#start .sub{display:none}#start h1{font-size:clamp(30px,9vw,46px)}#start .eye{margin-bottom:8px}}
+/* 結果の間は後ろのスタート画面を隠す（押せる物として数えられないように） */
+body:has(#result:not([hidden])) #start{visibility:hidden}
 </style>
 </head>
 <body>
