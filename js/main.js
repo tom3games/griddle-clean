@@ -363,7 +363,7 @@ $('#bAgain').onclick = () => { $('#result').hidden = true; startGame() }
 $('#bCheck').onclick = () => { G.check = 4; showHint('checkOn', 3000) }
 $('#swap').onclick = () => { G.cloth.load = 0; updateCloth(); Aud.play('clang', { vol: 0.1, rate: 2.5, lp: 2500 }) }
 $('#bShare').onclick = () => {
-  const L = T(), txt = L.shareText(Math.round(G.prog * 100)) + '\n' + L.tag, url = 'https://tom3games.com/play/griddle-clean/'
+  const L = T(), txt = L.shareText(Math.round(G.prog * 100)) + '\n' + L.by + '\n' + L.tag, url = 'https://tom3games.com/play/griddle-clean/'
   window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(txt) + '&url=' + encodeURIComponent(url), '_blank', 'noopener')
 }
 $('#baR').oninput = e => { const v = e.target.value; $('#baB').style.clipPath = `inset(0 ${100 - v}% 0 0)`; $('#baL').style.left = v + '%' }

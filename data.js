@@ -15,7 +15,7 @@ window.GC_L = {
     h1: 'ヘラを選んで、食材の残りを手前の排出口へ集めよう', h2: 'スクレーパーで黒い焦げを削ろう。ガリガリ擦ると、ひびが入って剥がれる', h3: '水や氷を使うと、汚れが柔らかくなるよ', h4: '洗剤で油汚れを落とそう', h5: '最後に布で拭き上げよう', h6: '剥がれた焦げは、手前の排出口へ押し出そう',
     hlp1: '指やマウスでドラッグして、道具で鉄板をこする', hlp2: '道具は下のバーで切り替え（PC は数字キー 1〜9）', hlp3: '焦げは擦るとひびが入り、剥がれて破片になる。破片は手前の排出口へ押して回収', hlp4: '水・氷・洗剤でふやかしてから落とすと楽。最後に水を切って、布で拭くと光る',
     hlp5: 'ピンチ（ホイール）で拡大。2本指ドラッグ（右ドラッグ）で移動', warn: '氷・水・洗剤の演出はゲーム内だけのものです。現実の熱い鉄板に氷や水をかけると、急冷で変形したり、蒸気で火傷する危険があります。',
-    confirmDirty: '目立つ汚れがまだ残っています', tag: '#鉄板掃除遊戯', shareText: n => `鉄板掃除シミュレーター 清掃率${n}% 真っ黒な焦げをスクレーパーで剥がして、ピカピカに。`,
+    confirmDirty: '目立つ汚れがまだ残っています', by: '作 @ktomo_dev', tag: '#ScrapeItClean', shareText: n => `鉄板掃除シミュレーター 清掃率${n}% 真っ黒な焦げをスクレーパーで剥がして、ピカピカに。`,
   },
   en: {
     title: 'Scrape It Clean', sub: 'A festival stall after midnight. Scrape, wash and wipe a burnt-black griddle until it shines.',
@@ -32,7 +32,7 @@ window.GC_L = {
     h1: 'Pick the spatula and push the leftovers to the drain at the front', h2: 'Scrape the black crust. Keep scraping and it cracks and peels off', h3: 'Water or ice makes dirt soft', h4: 'Use cleaner on the grease', h5: 'Finish by wiping with the cloth', h6: 'Push the flakes to the drain at the front',
     hlp1: 'Drag with a finger or mouse to rub with the tool', hlp2: 'Switch tools on the bar below (keys 1-9 on PC)', hlp3: 'Crust cracks as you scrape, then peels into flakes. Push flakes to the front drain', hlp4: 'Soften with water, ice or cleaner first. Squeegee the water, then wipe to shine',
     hlp5: 'Pinch (wheel) to zoom. Two-finger drag (right drag) to move', warn: 'The ice, water and cleaner effects exist only in the game. In real life, ice or water on a hot griddle can warp it and cause steam burns.',
-    confirmDirty: 'Some obvious dirt is still left', tag: '#ScrapeItClean', shareText: n => `Scrape It Clean: ${n}% clean. Peeled off the burnt black crust until it shone.`,
+    confirmDirty: 'Some obvious dirt is still left', by: 'by @ktomo_dev', tag: '#ScrapeItClean', shareText: n => `Scrape It Clean: ${n}% clean. Peeled off the burnt black crust until it shone.`,
   },
   ko: {
     title: '철판 청소 시뮬레이터', sub: '축제가 끝난 밤의 포장마차. 새까맣게 탄 철판을 긁어내고 씻어서 반짝반짝하게.',
@@ -49,6 +49,6 @@ window.GC_L = {
     h1: '주걱을 골라 음식 찌꺼기를 앞쪽 배출구로 모으세요', h2: '스크레이퍼로 검은 탄 곳을 긁으세요. 계속 긁으면 금이 가고 벗겨져요', h3: '물이나 얼음을 쓰면 오염이 무르게 돼요', h4: '세제로 기름때를 지우세요', h5: '마지막에 행주로 닦아 주세요', h6: '벗겨진 조각은 앞쪽 배출구로 밀어내세요',
     hlp1: '손가락이나 마우스로 드래그해서 도구로 철판을 문질러요', hlp2: '아래 바에서 도구를 바꿔요(PC는 숫자 키 1~9)', hlp3: '탄 곳은 긁으면 금이 가고 벗겨져 조각이 돼요. 조각은 앞쪽 배출구로 밀어 모아요', hlp4: '물·얼음·세제로 불린 뒤 지우면 편해요. 마지막에 물기를 밀고 행주로 닦으면 반짝여요',
     hlp5: '핀치(휠)로 확대. 두 손가락 드래그(우클릭 드래그)로 이동', warn: '얼음·물·세제 연출은 게임 속에서만의 이야기예요. 실제 뜨거운 철판에 얼음이나 물을 부으면 급랭으로 변형되거나 증기에 화상을 입을 수 있어요.',
-    confirmDirty: '눈에 띄는 오염이 아직 남아 있어요', tag: '#철판청소유희', shareText: n => `철판 청소 시뮬레이터 청소율 ${n}% 새까맣게 탄 곳을 긁어내 반짝이게 했어요.`,
+    confirmDirty: '눈에 띄는 오염이 아직 남아 있어요', by: '제작 @ktomo_dev', tag: '#ScrapeItClean', shareText: n => `철판 청소 시뮬레이터 청소율 ${n}% 새까맣게 탄 곳을 긁어내 반짝이게 했어요.`,
   },
 }
