@@ -46,10 +46,12 @@ const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40)
 const envTex = S.buildEnv(renderer); scene.environment = envTex; scene.environmentIntensity = 1.0
 const glowTex = S.glowTexture()
 const stall = S.buildStall(scene, glowTex)
-scene.add(new THREE.HemisphereLight(0x9fb4e0, 0x2a1810, 0.7))
-const lamps = [[-0.9, 1.45, 0.15, 1.6], [0.95, 1.5, -0.35, 1.6], [0.1, 1.6, 0.9, 0.8]].map(([x, y, z, i]) => { const l = new THREE.PointLight(0xfff3e4, i, 7, 2); l.position.set(x, y, z); scene.add(l); return l })
-const rim = new THREE.DirectionalLight(0xbfd2ff, 0.9); rim.position.set(-2, 2.5, 3); scene.add(rim)
-const warm = new THREE.DirectionalLight(0xffe0b8, 0.6); warm.position.set(2.2, 2.4, 1.5); scene.add(warm)
+// 夜の屋台の明かり: 奥の蛍光灯から鉄板を斜めに照らす暖色（key）。磨いた所にだけ強い照り返しが出る
+scene.add(new THREE.HemisphereLight(0x8a96c0, 0x2a1408, 0.32))
+const key = new THREE.SpotLight(0xffd9a8, 0.6, 9, 0.8, 0.85, 1.6); key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25); scene.add(key, key.target)
+const lamps = [[-0.9, 1.45, 0.15, 0.9], [0.95, 1.5, -0.35, 0.9], [0.1, 1.6, 0.9, 0.5]].map(([x, y, z, i]) => { const l = new THREE.PointLight(0xffd6a6, i, 7, 2); l.position.set(x, y, z); scene.add(l); return l })
+const rim = new THREE.DirectionalLight(0x9fb6ff, 0.35); rim.position.set(-2, 2.5, 3); scene.add(rim)
+const warm = new THREE.DirectionalLight(0xffcf9a, 0.45); warm.position.set(2.2, 2.4, 1.5); scene.add(warm)
 
 let dirt = new Dirt(quality), plate = S.makePlateMaterial(dirt, envTex)
 const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD).rotateX(-Math.PI / 2), plate.material); scene.add(plateMesh)
@@ -85,6 +87,8 @@ function fitCamera() {
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
   camera.aspect = asp; camera.fov = portrait ? 38 : 32; camElev = portrait ? 1.1 : 0.98
   G.yaw = portrait ? Math.PI / 2 : 0
+  if (portrait) { key.position.set(-1.25, 1.75, 0.1); key.target.position.set(0.25, 0, 0) } else { key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25) }
+  if (plate) plate.u.uGlint.value.set(portrait ? -0.6 : 0, 0.8, portrait ? 0 : -0.6)
   const th = Math.tan(camera.fov * Math.PI / 360), Wd = portrait ? PD : PW, Dp = portrait ? PW : PD
   const dW = (Wd * 1.04 / 2) / (th * asp), dH = (Dp * Math.sin(camElev) * 1.04 / 2 + 0.2) / th * (h / (h - G.uiTop - G.uiBot))
   baseDist = Math.max(dW, dH)
@@ -172,7 +176,7 @@ function emitCrumbs(x, z, n, vx, vz, spread = 0.5, size = 0.006) {
   for (let i = 0; i < n; i++) { const g = rnd(0.015, 0.09); crumbs.emit(x + rnd(-0.01, 0.01), 0.006, z + rnd(-0.01, 0.01), vx * 0.4 + rnd(-spread, spread), rnd(0.35, 1.5), vz * 0.4 + rnd(-spread, spread), size * rnd(0.6, 1.5), g * 1.1, g * 0.95, g * 0.85, rnd(0.6, 1.3), 1) }
 }
 function emitSteam(x, z, n, strength = 1) {
-  for (let i = 0; i < n; i++) steam.emit(x + rnd(-0.04, 0.04), 0.02, z + rnd(-0.04, 0.04), rnd(-0.05, 0.05), rnd(0.18, 0.4) * strength, rnd(-0.05, 0.05), rnd(0.1, 0.2), 1, 0.96, 0.9, rnd(1.0, 1.8), rnd(0.07, 0.15), 2.2)
+  for (let i = 0; i < n; i++) steam.emit(x + rnd(-0.04, 0.04), 0.02, z + rnd(-0.04, 0.04), rnd(-0.05, 0.05), rnd(0.18, 0.4) * strength, rnd(-0.05, 0.05), rnd(0.1, 0.2), 1, 0.9, 0.78, rnd(1.0, 1.8), rnd(0.07, 0.15), 2.2)
 }
 function emitPuff(x, z, n, r, g, b) { for (let i = 0; i < n; i++) dust.emit(x + rnd(-0.02, 0.02), 0.015, z + rnd(-0.02, 0.02), rnd(-0.12, 0.12), rnd(0.05, 0.22), rnd(-0.12, 0.12), rnd(0.03, 0.06), r, g, b, rnd(0.5, 1.0), 0.35, 1.6) }
 function emitDrops(x, z, n) { for (let i = 0; i < n; i++) crumbs.emit(x + rnd(-0.015, 0.015), 0.16, z + rnd(-0.015, 0.015), rnd(-0.1, 0.1), rnd(0, 0.3), rnd(-0.1, 0.1), 0.007, 0.72, 0.85, 0.95, rnd(0.35, 0.6), 0.8) }

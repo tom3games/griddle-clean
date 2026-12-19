@@ -16,6 +16,21 @@ class Noise {
   fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * this.s(x * f, y * f); n += a; a *= 0.5; f *= 2.03 } return s / n }
 }
 
+// 刃の端ほど薄い膜が残り、刃の欠け（細い筋）でも少し残る。削り跡の縁をまっすぐにしないため
+const _bn = new Float32Array(512); { const R = rng(99); for (let i = 0; i < 512; i++) _bn[i] = R() }
+// なめらかな値ノイズ（セルごとの乱数だと寄った時に四角い点が見えるため）。周期 64
+function vn(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
+  const h = (i, j) => _bn[((i & 63) * 7 + (j & 63) * 64 + (j & 63)) & 511]
+  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v
+}
+function bladeEdge(u, hw, ix, iy) {
+  const t = Math.abs(u) / hw, n1 = vn(ix * 0.35, iy * 0.35), n2 = vn(ix * 0.9 + 17, iy * 0.9 + 5)
+  const edge = t < 0.62 ? 1 : Math.max(0.08, 1 - (t - 0.62) / 0.38 * (0.4 + 1.1 * n1))
+  const nick = _bn[((u * 160 + 256) | 0) & 511] < 0.08 ? 0.35 : 1
+  return edge * nick * (0.85 + 0.7 * n2)   // 平均で前と同じ量が落ちるように中は少し強め
+}
+
 export class Dirt {
   constructor(quality = 'hi') {
     this.W = quality === 'lo' ? 384 : 480
@@ -181,7 +196,7 @@ export class Dirt {
           if (dec > 0.002 && Math.random() < 0.02 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.5 + Math.random()])
         }
       }
-      if (thin[k] > 0) { const dec = Math.min(thin[k], o.thin * w * (1 - 0.35 * soft[k])); thin[k] -= dec; removed += dec * 0.4; if (dec > 0.01 && Math.random() < 0.01 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.3]) }
+      if (thin[k] > 0) { const dec = Math.min(thin[k], o.thin * w * (1 - 0.35 * soft[k]) * bladeEdge(u, hw, ix, iy)); thin[k] -= dec; removed += dec * 0.4; if (dec > 0.01 && Math.random() < 0.01 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.3]) }
       if (grease[k] > 0) grease[k] = Math.max(0, grease[k] - o.grease * w)
       if (sauce[k] > 0) sauce[k] = Math.max(0, sauce[k] - o.sauce * w)
     }, o.thickness || 1)
