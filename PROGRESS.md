@@ -12,3 +12,6 @@
 - 前後比較: shots/cmp/compare-pc.png・compare-sp.png・compare-3sec.png（撮り方 `TAG=x GPU=1 node cmp.mjs`、寄り・蒸気は zoom.mjs、光の切り分け dbgL.mjs・dbgE.mjs、描画の重さ fps.mjs）
 - 検査 verify.mjs 46/46。実GPU(M5)で 60fps 張り付き。1フレームの描画 PC DPR2(2940x1390) 5.5→6〜7.7ms、スマホ相当 DPR1.5 2.0→2.0〜2.3ms、SwiftShader +13%。DPR 上限・影なしは変えていない
 - 残り: 炭の割れかけの板（dmg）が布目のような模様に見える所／縦持ちは鉄板の照り返しが横持ちより控えめ／実機 iPhone で色と重さ
+
+## 2026-12-19 公開（担当3回目）
+公開済み https://tom3games.com/play/griddle-clean/ ?v=2。横丁登録・ko/ru/zh-tw・memo・写真2枚・ideas/griddle-clean.md 済み。共有に作者追加・タグ #ScrapeItClean。残り: ad-check（メイン）・X動画・実機iPhone
