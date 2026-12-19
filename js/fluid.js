@@ -138,12 +138,12 @@ export class Fluid {
         const dd = dw[k] * f; dirtTaken += dd + a * 0.05
         water[k] -= a; dw[k] -= dd; foam[k] = Math.max(0, foam[k] - foam[k] * f * 0.8 * w * 3)
       }
-      if (grease[k] > 0) { const g = Math.min(grease[k], 0.16 * w * cap * (1 + (wt > 0.03 ? 0.5 : 0))); grease[k] -= g; dirtTaken += g * 0.3 }
-      if (sauce[k] > 0) { const s = Math.min(sauce[k], 0.1 * w * cap); sauce[k] -= s; dirtTaken += s * 0.3 }
+      if (grease[k] > 0) { const g = Math.min(grease[k], 0.16 * w * cap * (1 + (wt > 0.03 ? 0.5 : 0))); grease[k] -= g; dirtTaken += g * 0.05 }
+      if (sauce[k] > 0) { const s = Math.min(sauce[k], 0.1 * w * cap); sauce[k] -= s; dirtTaken += s * 0.05 }
       // 乾いてきれいな所はピカッと光る
       if (water[k] < 0.05 && foam[k] < 0.06 && thick[k] < 0.05 && thin[k] < 0.12 && grease[k] < 0.22 && sauce[k] < 0.12 && shine[k] < 1) { const s = Math.min(1 - shine[k], 0.9 * w * (0.5 + 0.5 * cap) * 1.6); shine[k] += s; polished += s }
     }, 1)
-    cloth.load = Math.min(1, cloth.load + absorbed * 0.0009 + dirtTaken * 0.02)
+    cloth.load = Math.min(1, cloth.load + absorbed * 0.00004 + dirtTaken * 0.0006)
     return { absorbed, polished, dirtTaken }
   }
 

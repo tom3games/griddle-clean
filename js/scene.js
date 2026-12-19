@@ -13,7 +13,7 @@ float hgt(vec2 uv){
   vec4 a = texture2D(tDirt, uv); vec4 s = texture2D(tStat, uv); vec2 p = uv*uGrid;
   float m = smoothstep(0.06, 0.28, a.r);
   float crack = 1.0 - smoothstep(0.3, 1.2, s.r*21.25);
-  return a.r + a.g*0.07 + a.a*0.08 + a.r*(vnoise(p*1.7)-0.5)*0.6 - crack*m*0.35;
+  return a.r + a.g*0.07 + a.a*0.08 + a.r*(vnoise(p*1.7)-0.5)*0.9 - crack*m*0.45;
 }
 `
 const FRAG_LAYERS = `
@@ -25,11 +25,11 @@ float dwr = clamp(dF.a/max(dF.r, 0.04), 0.0, 1.0);
 float dmg = dX.r, shine = dX.g;
 vec2 cp = gUv*uGrid;
 float nA = vnoise(cp*0.9), nB = vnoise(cp*2.7+11.0), nC = vnoise(cp*0.22+3.0);
-vec3 steel = mix(vec3(0.27,0.275,0.29), vec3(0.74,0.75,0.78), shine);
-steel *= 0.80 + 0.36*dS.b;
-steel = mix(steel, vec3(0.27,0.21,0.16), dS.a*0.45*(1.0-shine));
+vec3 steel = mix(vec3(0.15,0.155,0.165), vec3(0.5,0.51,0.54), shine);
+steel *= 0.9 + 0.2*dS.b;
+steel = mix(steel, vec3(0.2,0.16,0.13), dS.a*0.35*(1.0-shine));
 vec3 col = steel;
-col = mix(col, col*vec3(0.74,0.58,0.36), grease*0.7);
+col = mix(col, col*vec3(0.92,0.86,0.76), grease*0.6);
 float thinM = smoothstep(0.03, 0.6, thin);
 vec3 thinC = vec3(0.024,0.021,0.019)*(0.6+0.8*nB) + vec3(0.008)*nA;
 col = mix(col, thinC, thinM*0.95);
@@ -37,17 +37,19 @@ vec3 sauceC = mix(vec3(0.19,0.075,0.035), vec3(0.06,0.028,0.018), nB);
 col = mix(col, sauceC, smoothstep(0.05,0.5,sauce)*0.78);
 float thickM = smoothstep(0.06, 0.28, thick);
 float dC = dS.r*21.25;
-float cw = 0.9 + dmg*3.8;
+float cw = 1.25 + dmg*3.8;
 float crackM = 1.0 - smoothstep(cw*0.35, cw, dC);
-vec3 crustC = vec3(0.026,0.022,0.02) + vec3(0.06,0.042,0.03)*pow(nB, 3.0) + vec3(0.018)*nA;
+vec3 crustC = vec3(0.034,0.03,0.028) + vec3(0.075,0.055,0.04)*pow(nB, 2.5) + vec3(0.03)*nA*nA;
 crustC *= 1.0 + dmg*1.1 + (nC-0.5)*0.4*dmg;
-vec3 crackC = mix(vec3(0.008), vec3(0.36,0.28,0.2), dmg);
+vec3 crackC = mix(vec3(0.004), vec3(0.36,0.28,0.2), dmg);
 vec3 carbonC = mix(crustC, crackC, crackM*(0.5+0.5*dmg));
 col = mix(col, carbonC, thickM);
-float wetM = smoothstep(0.02, 0.5, water);
+float wetM = smoothstep(0.01, 0.22, water);
+float wEdge = length(vec2(dFdx(water), dFdy(water)))*18.0;
 col *= 1.0 - 0.3*wetM;
 col = mix(col, col*vec3(0.78,0.58,0.38), dwr*wetM*0.8);
 col = mix(col, vec3(0.26,0.16,0.07), wetM*dwr*smoothstep(0.3,1.5,water)*0.55);
+col += vec3(0.55,0.6,0.65)*clamp(wEdge,0.,1.)*0.22*wetM;
 float fo = smoothstep(0.04, 0.35, foam);
 float bub = smoothstep(0.3, 0.8, vnoise(cp*0.7)) * 0.5 + smoothstep(0.55, 0.85, vnoise(cp*1.9))*0.5;
 col = mix(col, vec3(0.9,0.93,0.97)*(0.78+0.22*bub), fo*0.9);
@@ -58,8 +60,11 @@ gRough = mix(gRough, 0.035, wetM);
 gRough = mix(gRough, 0.5, fo);
 float gMetal = mix(0.88, 0.0, clamp(dirtM + grease*0.25, 0.0, 1.0));
 gMetal = mix(gMetal, 0.0, wetM*0.45); gMetal = mix(gMetal, 0.0, fo);
-float hx = hgt(gUv+vec2(uTexel.x,0.)) - hgt(gUv-vec2(uTexel.x,0.));
-float hz = hgt(gUv+vec2(0.,uTexel.y)) - hgt(gUv-vec2(0.,uTexel.y));
+float hR = hgt(gUv+vec2(uTexel.x,0.)), hL = hgt(gUv-vec2(uTexel.x,0.)), hD = hgt(gUv+vec2(0.,uTexel.y)), hU = hgt(gUv-vec2(0.,uTexel.y));
+float hx = hR - hL, hz = hD - hU;
+float hC = hgt(gUv);
+float ao = clamp(1.0 + (hC - 0.25*(hR+hL+hD+hU))*4.0, 0.55, 1.15);
+col *= mix(1.0, ao, thickM);
 vec3 nW = normalize(vec3(-hx*uBump, 1.0, -hz*uBump));
 nW = normalize(mix(nW, vec3(0.,1.,0.), wetM*0.85));
 float dsc = clamp(thick*1.4 + thin*0.9 + grease*0.5 + sauce*0.8, 0., 1.5);
@@ -100,7 +105,7 @@ export function buildEnv(renderer) {
   glow(0, 3.0, -5, 7, 1.4, 0xc02a22, 0.5)
   glow(-5, 1.5, 0, 1.2, 2.5, 0xff9a50, 0.8); glow(5, 1.2, -1, 1.2, 2.2, 0xffd8a0, 0.6)
   glow(0, 6, 0, 4, 4, 0x6a86c8, 0.3)
-  glow(0, 4.1, -2.8, 6, 1.4, 0xffd9a8, 1.5); glow(-2.8, 4.1, 0, 1.4, 6, 0xffd9a8, 1.5)
+  glow(0, 4.1, -2.8, 6, 1.4, 0xfff0dc, 1.5); glow(-2.8, 4.1, 0, 1.4, 6, 0xfff0dc, 1.5)
   const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, 0.02); pm.dispose()
   return rt.texture
 }
@@ -237,8 +242,8 @@ export function buildTools(envTex) {
     T.squeegee = { root, rig, hw: 0.25 }
   }
   { // 布
-    const { root, rig } = mk(); const clothMat = M(0xf1ece0, 0.98, 0)
-    const c = mesh(new THREE.BoxGeometry(0.2, 0.03, 0.26, 4, 1, 4), clothMat, 0, 0.018, 0); const p = c.geometry.attributes.position
+    const { root, rig } = mk(); const clothMat = M(0xffffff, 0.98, 0)
+    const c = mesh(new THREE.BoxGeometry(0.2, 0.03, 0.26, 8, 1, 8), clothMat, 0, 0.018, 0); const p = c.geometry.attributes.position
     for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 40 + p.getZ(i) * 30) * 0.003)
     c.geometry.computeVertexNormals(); rig.add(c)
     rig.add(mesh(new THREE.BoxGeometry(0.2, 0.012, 0.26), clothMat, 0, 0.042, 0))

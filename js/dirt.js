@@ -58,7 +58,7 @@ export class Dirt {
       S[o] = Math.min(255, (f2 - f1) * 12)
       S[o + 1] = prand[id] * 255
       // 金属のひっかき傷（横向きの細い筋＋ランダムな細かい傷）
-      const sc = noise.s(x * 0.05, y * 1.7) * 0.6 + noise.s(x * 0.9, y * 0.9) * 0.4
+      const sc = noise.s(x * 0.4, y * 0.4) * 0.5 + noise.s(x * 1.3, y * 1.3) * 0.5
       S[o + 2] = sc * 255
       S[o + 3] = noise.fbm(x * 0.012 + 40, y * 0.012 + 9, 3) * 255
     }
@@ -145,7 +145,7 @@ export class Dirt {
   // (x0,z0)→(x1,z1) へ刃が進む。刃は進行方向(hx,hz)に垂直で、半幅 hw。cb(k, u, w, ix, iy)
   sweep(x0, z0, x1, z1, hx, hz, hw, cb, thick = 1) {
     const cs = this.cs, dist = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(dist / (cs * 0.6))), step = dist / n
-    const nxv = -hz, nzv = hx, ns = Math.max(2, Math.ceil(2 * hw / cs)), W = this.W, H = this.H, w = step / (cs * 1.5 * thick)
+    const nxv = -hz, nzv = hx, ns = Math.max(2, Math.ceil(4 * hw / cs)), W = this.W, H = this.H, w = step / (cs * 1.5 * thick) * 0.5
     let ymin = 1e9, ymax = -1e9
     for (let s = 1; s <= n; s++) {
       const t = s / n, cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t
