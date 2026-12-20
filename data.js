@@ -2,7 +2,7 @@
 window.GC_L = {
   ja: {
     title: '鉄板掃除シミュレーター', sub: '祭りのあとの屋台。真っ黒に焦げた鉄板を、ヘラで剥がして、洗って、ピカピカに。',
-    start: '清掃開始', help: '遊び方', stage: '焼きそば屋台', progress: '清掃率', again: 'もう一度遊ぶ', more: '他のゲームも遊ぶ', share: 'Xで共有',
+    start: '清掃開始', help: '遊び方', stage: '焼きそば屋台', progress: '清掃率', done: '完了', again: 'もう一度遊ぶ', more: '他のゲームも遊ぶ', share: 'Xで共有',
     pause: '一時停止', resume: 'つづける', restart: '最初から', sound: '音', volume: '音量', mute: 'ミュート', quality: '画質', low: '軽い', high: '高い',
     check: '汚れ確認', checkOn: '残った汚れを光らせています', complete: 'CLEAN COMPLETE!', cleanRate: '清掃率', time: '作業時間', removed: '除去した汚れ',
     before: '清掃前', after: '清掃後', chips: '焦げの破片', food: '食材', drained: '汚水', min: '分', sec: '秒', next: '次のステージ', soon: '準備中', skip: 'スキップ',
@@ -19,7 +19,7 @@ window.GC_L = {
   },
   en: {
     title: 'Scrape It Clean', sub: 'A festival stall after midnight. Scrape, wash and wipe a burnt-black griddle until it shines.',
-    start: 'Start Cleaning', help: 'How to play', stage: 'Yakisoba Stall', progress: 'Cleaning Progress', again: 'Play Again', more: 'More games', share: 'Share on X',
+    start: 'Start Cleaning', help: 'How to play', stage: 'Yakisoba Stall', progress: 'Cleaning Progress', done: 'Done', again: 'Play Again', more: 'More games', share: 'Share on X',
     pause: 'Paused', resume: 'Resume', restart: 'Restart', sound: 'Sound', volume: 'Volume', mute: 'Mute', quality: 'Quality', low: 'Light', high: 'High',
     check: 'Show dirt', checkOn: 'Highlighting what is left', complete: 'CLEAN COMPLETE!', cleanRate: 'Cleaning Progress', time: 'Time', removed: 'Removed',
     before: 'Before', after: 'After', chips: 'Burnt flakes', food: 'Food scraps', drained: 'Dirty water', min: 'm', sec: 's', next: 'Next stage', soon: 'Coming soon', skip: 'Skip',
@@ -36,7 +36,7 @@ window.GC_L = {
   },
   ko: {
     title: '철판 청소 시뮬레이터', sub: '축제가 끝난 밤의 포장마차. 새까맣게 탄 철판을 긁어내고 씻어서 반짝반짝하게.',
-    start: '청소 시작', help: '플레이 방법', stage: '야키소바 포장마차', progress: '청소율', again: '다시 하기', more: '다른 게임도 하기', share: 'X에 공유',
+    start: '청소 시작', help: '플레이 방법', stage: '야키소바 포장마차', progress: '청소율', done: '완료', again: '다시 하기', more: '다른 게임도 하기', share: 'X에 공유',
     pause: '일시정지', resume: '계속하기', restart: '처음부터', sound: '소리', volume: '볼륨', mute: '음소거', quality: '화질', low: '가볍게', high: '높게',
     check: '더러운 곳 확인', checkOn: '남은 오염을 빛내고 있어요', complete: 'CLEAN COMPLETE!', cleanRate: '청소율', time: '작업 시간', removed: '제거한 오염',
     before: '청소 전', after: '청소 후', chips: '탄 조각', food: '음식 찌꺼기', drained: '오수', min: '분', sec: '초', next: '다음 스테이지', soon: '준비 중', skip: '건너뛰기',

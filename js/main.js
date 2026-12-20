@@ -5,8 +5,8 @@ import { Dirt, PW, PD } from './dirt.js'
 import { Debris, SLOT } from './debris.js'
 import { Particles } from './particles.js'
 import { Fluid } from './fluid.js'
-import { Aud } from './audio.js'
-import * as S from './scene.js'
+import { Aud } from './audio.js?v=3'
+import * as S from './scene.js?v=3'
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -19,7 +19,7 @@ const coarse = matchMedia('(pointer:coarse)').matches
 const quality = qs.get('q') || LS.get('q', null) || ((coarse || (navigator.deviceMemory || 8) <= 4) ? 'lo' : 'hi')
 const TOOLS = ['spatula', 'scraper', 'water', 'ice', 'cleaner', 'stone', 'pad', 'squeegee', 'cloth']
 const TD = {
-  spatula: { hw: 0.15, push: true }, scraper: { hw: 0.12, push: true }, water: { hw: 0.07, pour: true }, ice: { hw: 0.05 }, cleaner: { hw: 0.06, pour: true },
+  spatula: { hw: 0.15, push: true }, scraper: { hw: 0.12, push: true }, water: { hw: 0.07, pour: true }, ice: { hw: 0.11 }, cleaner: { hw: 0.06, pour: true },
   stone: { hw: 0.07 }, pad: { hw: 0.09 }, squeegee: { hw: 0.25, push: true }, cloth: { hw: 0.13 },
 }
 const ICONS = {
@@ -163,7 +163,9 @@ function onPress() {
   if (G.tutStep === 0) G.tutStep = 1
 }
 function onRelease() { releaseIce() }
-function grabIce() { if (G.ice) return; G.ice = { x: G.pos.x, z: G.pos.z, size: 0.036 }; Aud.play('clang', { vol: 0.2, rate: 2.2, lp: 4000 }) }
+// 2026-12-20 本人「氷はもっと大きく」: 一辺を約2.4倍に（ICE0）。見た目の基準は前の大きさ 0.036
+const ICE0 = 0.085
+function grabIce() { if (G.ice) return; G.ice = { x: G.pos.x, z: G.pos.z, size: ICE0 }; Aud.play('clang', { vol: 0.2, rate: 2.2, lp: 4000 }) }
 function releaseIce() {
   if (!G.ice) return
   if (G.ice.size > 0.012) debris.spawn(4, G.ice.x, G.ice.z, G.ice.size, { vx: Math.cos(G.heading) * G.speed * 0.5, vz: -Math.sin(G.heading) * G.speed * 0.5 })
@@ -228,10 +230,10 @@ function iceStep(dt, x, z, moved) {
   ic.x = x; ic.z = z
   const melt = (0.005 + 0.012 * tp) * dt * 1.0 + m * 0.4
   ic.size = Math.max(0, ic.size - melt * 0.5)
-  fluid.pour(x, z, (0.09 + 0.12 * tp) * dt * 60 * 0.3, 0.05, 'water'); fluid.cool(x, z, 0.004 * dt * 60)
+  fluid.pour(x, z, (0.09 + 0.12 * tp) * dt * 60 * 0.3, 0.05 * Math.max(1, ic.size / 0.036), 'water'); fluid.cool(x, z, 0.004 * dt * 60)
   G.audio.melt = 0.5 + tp
   if (Math.random() < (0.4 + tp) * 0.7) emitSteam(x, z, 1 + (tp > 0.5 ? 1 : 0), 1.1)
-  if (ic.size < 0.008) { G.ice = null; Aud.play('splash', { vol: 0.12, rate: 1.8, dur: 0.2 }); if (G.pressed) { G.ice = { x, z, size: 0.036 } } }
+  if (ic.size < 0.008) { G.ice = null; Aud.play('splash', { vol: 0.12, rate: 1.8, dur: 0.2 }); if (G.pressed) { G.ice = { x, z, size: ICE0 } } }
 }
 function onPop(p, hx, hz, sp) {
   G.popCount++
@@ -303,7 +305,7 @@ function calcProgress() {
   $('#pct').textContent = (full ? 100 : shown) + '%'; $('#barI').style.width = (full ? 100 : r.pr * 100) + '%'
   $('#bCheck').hidden = !(r.pr > 0.8 && !full)
   tutorialTick()
-  if (full && G.mode === 'play') { G.doneT += 0.33; if (G.doneT > 0.9) finish() } else G.doneT = 0
+  // 自動では終えない。終わりは本人が「完了」を押した時（2026-12-20）
 }
 function finish() {
   G.mode = 'done'; G.pressed = false; releaseIce()
@@ -360,6 +362,7 @@ $('#bPause').onclick = () => pause(true)
 $('#bResume').onclick = () => pause(false)
 $('#bRestart').onclick = () => { $('#pause').hidden = true; startGame() }
 $('#bAgain').onclick = () => { $('#result').hidden = true; startGame() }
+$('#bDone').onclick = () => { if (G.mode === 'play') finish() }
 $('#bCheck').onclick = () => { G.check = 4; showHint('checkOn', 3000) }
 $('#swap').onclick = () => { G.cloth.load = 0; updateCloth(); Aud.play('clang', { vol: 0.1, rate: 2.5, lp: 2500 }) }
 $('#bShare').onclick = () => {
@@ -425,7 +428,7 @@ function toolPose(dt) {
   M.root.position.set(G.pos.x, G.h + (Math.random() - 0.5) * 0.0025 * shake, G.pos.z); M.root.rotation.y = Math.atan2(Math.sin(G.heading), Math.cos(G.heading))
   M.rig.rotation.z = (hover ? 0.2 : 0) + (Math.random() - 0.5) * 0.05 * shake
   M.root.visible = (G.mode === 'play' || G.mode === 'pause' || G.mode === 'done') && (G.hover || G.pressed)
-  if (t === 'ice') { const ic = G.ice; M.ice.visible = !!ic || hover; const s = ic ? ic.size / 0.036 : 1; M.ice.scale.setScalar(Math.max(0.05, s)); M.ice.position.y = 0.035 * s }
+  if (t === 'ice') { const ic = G.ice; M.ice.visible = !!ic || hover; const s = ic ? ic.size / 0.036 : ICE0 / 0.036; M.ice.scale.setScalar(Math.max(0.05, s)); M.ice.position.y = 0.035 * s }
   // 水・洗剤の流れ
   const pouring = G.pressed && (t === 'water' || t === 'cleaner') && ptrs.size <= 1
   TM.stream.visible = pouring

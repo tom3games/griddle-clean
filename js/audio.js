@@ -7,7 +7,11 @@ export const Aud = {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return
     try {
       const c = this.ctx = new AC()
-      this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; this.master.connect(c.destination)
+      this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol
+      // 2026-12-20 本人「音量がかなり小さい」: 全体を約2.6倍に持ち上げ、重なって割れないよう出口でコンプレッサーをかける
+      this.boost = c.createGain(); this.boost.gain.value = 2.6
+      this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.knee.value = 8; this.comp.ratio.value = 6; this.comp.attack.value = 0.004; this.comp.release.value = 0.2
+      this.master.connect(this.boost); this.boost.connect(this.comp); this.comp.connect(c.destination)
       this.sfx = c.createGain(); this.sfx.gain.value = 1; this.sfx.connect(this.master)
       this.amb = c.createGain(); this.amb.gain.value = 0.0001; this.amb.connect(this.master)
       // ノイズの素（2秒）。白色に近いものと、少し低めに寄せたもの

@@ -282,7 +282,7 @@ export function buildTools(envTex) {
   { // 氷
     const { root, rig } = mk()
     const ice = mesh(new THREE.BoxGeometry(0.075, 0.07, 0.07), new THREE.MeshPhysicalMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.62, roughness: 0.05, metalness: 0, envMapIntensity: 2.2, clearcoat: 1 }), 0, 0.035, 0); rig.add(ice)
-    T.ice = { root, rig, hw: 0.05, ice }
+    T.ice = { root, rig, hw: 0.11, ice }
   }
   { // 洗剤
     const { root, rig } = mk(); const b = new THREE.Group(); b.position.set(-0.03, 0.2, 0); b.rotation.z = -1.0; rig.add(b)
