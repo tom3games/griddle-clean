@@ -1,7 +1,7 @@
 // AudioManager。録音の素材（割れる・金属・水・祭りの遠い音）に加えて、擦る音は動きの速さと汚れで毎フレーム変える。
 // ガリガリ・ザリザリのような「擦る連続音」は速さ・汚れ・道具で質が変わるので、ノイズを濾して粒（グレイン）で作る。固定の録音を繰り返さない。
 export const Aud = {
-  ctx: null, muted: false, vol: 0.8, away: false, paused: false, bufs: {}, last: {}, played: {}, grainCount: 0, grainLive: 0,
+  ctx: null, muted: false, vol: 0.8, away: false, paused: false, bufs: {}, last: {}, played: {}, grainCount: 0, grainLive: 0, sampleLive: 0, nextWater: 0, nextFleck: 0,
   init() {
     if (this.ctx) { if (this.away) this.wake(); else if (this.ctx.state === 'suspended') this.ctx.resume(); return }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return
@@ -52,7 +52,7 @@ export const Aud = {
   setMute(m) { this.muted = m; this.applyMaster() },
   setVol(v) { this.vol = v; this.applyMaster() },
   applyMaster() { if (this.master) this.master.gain.value = this.muted || this.away ? 0 : this.vol },
-  setPaused(p) { this.paused = p; if (p) for (const k in this.v) { this.v[k].target = 0 } },
+  setPaused(p) { this.paused = p; if (p) for (const k in this.v) { this.v[k].target = -1 } },
   sleep() { if (this.away) return; this.away = true; if (this.ctx) { this.applyMaster(); try { this.ctx.suspend() } catch (e) {} } },
   wake() { if (!this.away) return; this.away = false; if (this.ctx) { try { this.ctx.resume() } catch (e) {} this.applyMaster() } },
   pick(name) { const a = this.arr[name] || [name]; let n; do { n = a[(Math.random() * a.length) | 0] } while (a.length > 1 && n === this.last[name]); this.last[name] = n; return n },
@@ -60,14 +60,22 @@ export const Aud = {
   // 録音を鳴らす（ピッチを少し揺らす）
   play(name, o = {}) {
     this.played[name] = (this.played[name] || 0) + 1
-    if (!this.ctx || this.away || this.paused) return
+    if (!this.ctx || this.away || this.paused || this.sampleLive >= 22) return
     const key = this.pick(name), buf = this.bufs[key]; if (!buf || buf === 'loading') return
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain()
     s.buffer = buf; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.jitter ?? 0.12)); g.gain.value = o.vol ?? 0.6
     let node = g
     if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; g.connect(f); node = f }
     s.connect(g); node.connect(this.sfx); s.start(c.currentTime + (o.delay || 0), o.offset || 0)
-    if (o.dur) s.stop(c.currentTime + (o.delay || 0) + o.dur)
+    if (o.dur) {
+      const t=c.currentTime+(o.delay||0), level=g.gain.value
+      g.gain.setValueAtTime(0,t)
+      g.gain.linearRampToValueAtTime(level,t+(o.attack||.003))
+      g.gain.exponentialRampToValueAtTime(.0001,t+o.dur)
+      s.stop(t+o.dur+.01)
+    }
+    this.sampleLive++
+    s.onended=()=>{this.sampleLive--}
   },
   // 粒（グレイン）。ノイズの短い切れ端を帯域フィルタに通す。ガリッ・ザリッ・パチッ
   grain(freq, q, gain, dur, o = {}) {
@@ -79,10 +87,17 @@ export const Aud = {
     s.connect(f); f.connect(g); g.connect(this.sfx); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.02)
     this.grainLive++; s.onended = () => { this.grainLive-- }
   },
+  voice(name,gain,freq,q,tc=.04) {
+    const x=this.v[name], t=this.ctx.currentTime
+    if (this.muted) gain=0
+    if (x.target!==gain) { x.g.gain.setTargetAtTime(gain,t,tc); x.target=gain }
+    if (gain && x.freq!==freq) { x.f.frequency.setTargetAtTime(freq,t,.03); x.freq=freq }
+    if (gain && x.q!==q) { x.f.Q.setTargetAtTime(q,t,.03); x.q=q }
+  },
   // 毎フレーム。st: {tool, speed (m/s), contact, dirt (0..1: 下の汚れ), carbon (0..1), pour, steam}
   update(dt, st) {
     if (!this.ctx || this.away) return
-    const c = this.ctx, v = this.v
+    const c = this.ctx
     const sp = Math.min(1, st.speed / 1.6), on = st.contact && !this.paused && st.speed > 0.03
     let fricG = 0, fricF = 2000, fricQ = 1, rubG = 0, rubF = 3000, rubQ = 1
     this._ph = (this._ph || 0) + dt * (5 + sp * 14)
@@ -125,12 +140,25 @@ export const Aud = {
         fricG = sp * 0.035; fricF = 1800; fricQ = 1
       }
     }
-    // 水を出す音・洗剤の流れ・蒸気
-    let pourG = 0, pourF = 2600, pourQ = 0.5
-    if (st.pour > 0 && !this.paused) { pourG = 0.1 + 0.12 * st.pour; if (tool === 'cleaner') { pourG *= 0.55; pourF = 1800 } else if (tool === 'water') { pourF = 2400 + Math.sin(this._ph * 3) * 300 } }
-    const steamG = this.paused ? 0 : Math.min(0.1, st.steam * 0.1)
-    const set = (name, g, f, q, tc = 0.04) => { const x = v[name]; x.g.gain.setTargetAtTime(g * (this.muted ? 0 : 1), c.currentTime, tc); if (f != null) x.f.frequency.setTargetAtTime(f, c.currentTime, 0.03); if (q != null) x.f.Q.setTargetAtTime(q, c.currentTime, 0.03) }
-    set('fric', fricG, fricF, fricQ); set('rub', rubG, rubF, rubQ); set('pour', pourG, pourF, pourQ, 0.08); set('steam', steamG, 5200, 0.7, 0.2)
+    // 連続音は低く敷き、実録音の異なる区間を短く重ねて刃の引っ掛かりと水音を出す
+    if(on && (tool==='scraper'||tool==='spatula') && c.currentTime>=this.nextFleck) {
+      const load=Math.max(st.carbon,Math.min(1,st.pushing*.12))
+      this.nextFleck=c.currentTime+(.058+.11*Math.random())/(.25+sp)
+      this.play(load>.28 ? 'crack':'clang',{vol:sp*(.075+.13*load),offset:.014+.12*Math.random(),
+        rate:.74+.37*sp+.16*Math.random(),lp:4600-st.wet*2500,dur:.085+.09*Math.random(),attack:.009})
+    }
+    const flow=st.pour>0 && !this.paused, water=flow && tool==='water'
+    const hot=water ? st.heat*(1-.64*st.wet) : 0
+    if(water && c.currentTime>=this.nextWater) {
+      this.nextWater=c.currentTime+.12+Math.random()*.13
+      this.play('splash',{vol:.22,rate:.91+.34*Math.random(),offset:Math.random()*.095,lp:3600,dur:.29,attack:.019})
+    }
+    if(hot>0 && Math.random()<dt*18*hot) this.grain(2900+Math.random()*3900,.8,.055*hot,.038)
+    const steamG=this.paused ? 0 : Math.min(.14,.073*st.steam+.096*hot)
+    this.voice('fric',fricG,fricF,fricQ)
+    this.voice('rub',rubG,rubF,rubQ)
+    this.voice('pour',flow ? .094 : 0,water ? 1620+sp*450 : 1160,.56,.06)
+    this.voice('steam',steamG,3700+1300*hot,.68,hot>.4 ? .023 : .17)
     // 氷が溶ける・ジュワー
     if (st.melt > 0 && !this.paused) { this._acc3 = (this._acc3 || 0) + (6 + st.melt * 60) * dt; while (this._acc3 >= 1) { this._acc3 -= 1; this.grain(5000 + Math.random() * 3000, 1.2, 0.03 + Math.random() * 0.08 * Math.min(1, st.melt), 0.01 + Math.random() * 0.03, { type: 'highpass' }) } }
   },

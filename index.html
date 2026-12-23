@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="鉄板掃除シミュレーター">
 <meta property="og:description" content="真っ黒に焦げた鉄板を、ガリガリ剥がして、洗って、ピカピカに。祭りのあとの屋台の清掃ゲーム。">
-<meta property="og:image" content="https://tom3games.com/play/griddle-clean/og.png?v=2">
+<meta property="og:image" content="https://tom3games.com/play/griddle-clean/og.png?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://tom3games.com/play/griddle-clean/">
@@ -30,6 +30,7 @@ html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-si
 body{height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:var(--got);color:var(--cream);overflow:hidden;background:var(--ink)}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 47%,transparent 47%,rgba(16,7,3,.22) 100%)}
 .view{position:fixed;inset:0;z-index:2;pointer-events:none}
 .view button,.view a,.view input,.view .pe{pointer-events:auto}
 .sh{text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 14px rgba(0,0,0,.5)}
@@ -203,9 +204,9 @@ body:has(#result:not([hidden])) #start{visibility:hidden}
   },12000);
 })();
 </script>
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
-<script type="module" src="js/main.js?v=3"></script>
-<script src="support.js?v=8" data-ja="焼きそば" data-en="some yakisoba" data-ko="야키소바"></script>
+<script type="module" src="js/main.js?v=4"></script>
+<script src="support.js?v=4" data-ja="焼きそば" data-en="some yakisoba" data-ko="야키소바"></script>
 </body>
 </html>

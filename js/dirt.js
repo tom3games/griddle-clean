@@ -19,9 +19,10 @@ class Noise {
 // 刃の端ほど薄い膜が残り、刃の欠け（細い筋）でも少し残る。削り跡の縁をまっすぐにしないため
 const _bn = new Float32Array(512); { const R = rng(99); for (let i = 0; i < 512; i++) _bn[i] = R() }
 // なめらかな値ノイズ（セルごとの乱数だと寄った時に四角い点が見えるため）。周期 64
+function bladeHash(i,j) { return _bn[((i & 63) * 7 + (j & 63) * 64 + (j & 63)) & 511] }
 function vn(x, y) {
   const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
-  const h = (i, j) => _bn[((i & 63) * 7 + (j & 63) * 64 + (j & 63)) & 511]
+  const h = bladeHash
   return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v
 }
 function bladeEdge(u, hw, ix, iy) {
@@ -41,6 +42,10 @@ export class Dirt {
     this.b0 = new Uint8Array(N * 4); this.b1 = new Uint8Array(N * 4); this.b2 = new Uint8Array(N * 4); this.b3 = new Uint8Array(N * 4)
     this.dY0 = this.H; this.dY1 = -1
     this.stamp = 0
+    // 1フレームに描画する粉は5粒。結果の置き場は次の走査で再利用
+    this.scrapeOut = { pops: [], crumbs: [], rub: 0, onCarbon: 0, removed: 0, crack: 0 }
+    this.dustSlots = Array.from({length:5},()=>[0,0,0])
+    this.touched = []
     this.removedStat = 0
   }
 
@@ -56,6 +61,7 @@ export class Dirt {
     this.seed = seed
     for (const k of ['thick', 'thin', 'grease', 'sauce', 'water', 'dw', 'foam', 'soft', 'shine', 'dmgc']) this[k].fill(0)
     this.removedStat = 0
+    this.b2.fill(128)
     // --- 焦げの板（ひび割れの区画）
     const CX = Math.round(W / 17), CY = Math.round(H / 17), cw = W / CX, ch = H / CY
     const P = CX * CY, px = new Float32Array(P), py = new Float32Array(P)
@@ -78,6 +84,7 @@ export class Dirt {
       S[o + 3] = noise.fbm(x * 0.012 + 40, y * 0.012 + 9, 3) * 255
     }
     this.P = P; this.plateCount = cnt
+    if (!this.popSlots) this.popSlots = Array.from({length:P},()=>({x:0,z:0,area:0,thick:0}))
     // CSR（板ごとのセル一覧）
     const off = new Int32Array(P + 1); for (let p = 0; p < P; p++) off[p + 1] = off[p] + cnt[p]
     const fill = new Int32Array(P), cells = new Int32Array(N)
@@ -178,25 +185,29 @@ export class Dirt {
 
   // スクレーパー／ヘラ。o: 道具ごとの強さ。戻り値 {pops:[], crumbs:[], rub, onCarbon, removed}
   scrape(x0, z0, x1, z1, hx, hz, hw, o) {
-    const out = { pops: [], crumbs: [], rub: 0, onCarbon: 0, removed: 0 }
-    const { thick, thin, grease, sauce, soft, plateId, pdmg, pdead, phard, pth, pHit, pStamp, W, cs } = this
-    const stampId = ++this.stamp, touched = []
+    const out = this.scrapeOut
+    out.pops.length = out.crumbs.length = out.crack = this.touched.length = 0
+    const { thick, thin, grease, sauce, soft, plateId, pdmg, pdead, phard, pth, pHit, pStamp, W } = this
+    const stampId = ++this.stamp, touched = this.touched
     let nCarbon = 0, nCells = 0, removed = 0
-    const cr = out.crumbs
     const dist = this.sweep(x0, z0, x1, z1, hx, hz, hw, (k, u, w, ix, iy) => {
+      // 描画専用。刃の欠けが残す筋を横方向のベクトルとして空き2成分へ保存
+      const groove = (_bn[Math.floor(u * 260) & 511] - .5) * 250
+      this.b2[k*4+2] = 128 - hz * groove
+      this.b2[k*4+3] = 128 + hx * groove
       nCells++
       const p = plateId[k]
       if (thick[k] > 0.12 && !pdead[p]) {
         nCarbon++
         if (pStamp[p] !== stampId) { pStamp[p] = stampId; pHit[p] = 0; touched.push(p) }
         pHit[p]++
-        if (o.direct) { const dec = Math.min(thick[k], o.direct * w); thick[k] -= dec; removed += dec; if (dec > 0.004 && Math.random() < 0.03 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.5]) }
+        if (o.direct) { const dec = Math.min(thick[k], o.direct * w); thick[k] -= dec; removed += dec; if (dec > 0.004 && Math.random() < 0.03 * o.dust) this.addDust(ix,iy,0.5) }
         if (pdmg[p] > 0.3 && o.erode) {
           const dec = Math.min(thick[k], 0.5 * (pdmg[p] - 0.3) * w * o.erode); thick[k] -= dec; removed += dec
-          if (dec > 0.002 && Math.random() < 0.02 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.5 + Math.random()])
+          if (dec > 0.002 && Math.random() < 0.02 * o.dust) this.addDust(ix,iy,0.5 + Math.random())
         }
       }
-      if (thin[k] > 0) { const dec = Math.min(thin[k], o.thin * w * (1 - 0.35 * soft[k]) * bladeEdge(u, hw, ix, iy)); thin[k] -= dec; removed += dec * 0.4; if (dec > 0.01 && Math.random() < 0.01 * o.dust) cr.push([(ix + 0.5) * cs - PW / 2, (iy + 0.5) * cs - PD / 2, 0.3]) }
+      if (thin[k] > 0) { const dec = Math.min(thin[k], o.thin * w * (1 - 0.35 * soft[k]) * bladeEdge(u, hw, ix, iy)); thin[k] -= dec; removed += dec * 0.4; if (dec > 0.01 && Math.random() < 0.01 * o.dust) this.addDust(ix,iy,0.3) }
       if (grease[k] > 0) grease[k] = Math.max(0, grease[k] - o.grease * w)
       if (sauce[k] > 0) sauce[k] = Math.max(0, sauce[k] - o.sauce * w)
     }, o.thickness || 1)
@@ -215,6 +226,14 @@ export class Dirt {
     this.removedStat += removed
     return out
   }
+  addDust(ix,iy,strength) {
+    const cr=this.scrapeOut.crumbs, slot=this.dustSlots[cr.length]
+    if (!slot) return
+    slot[0]=(ix+.5)*this.cs-PW/2
+    slot[1]=(iy+.5)*this.cs-PD/2
+    slot[2]=strength
+    cr.push(slot)
+  }
   paintDmg(p) { const d = Math.min(1, this.pdmg[p]), { plateCells, plateOff, dmgc } = this; for (let q = plateOff[p]; q < plateOff[p + 1]; q++) dmgc[plateCells[q]] = d; const y = Math.round(this.pcy[p]); this.mark(y - 20, y + 20) }
   pop(p) {
     const { plateCells, plateOff, thick, thin, grease, dmgc } = this; let st = 0, n = 0
@@ -224,7 +243,12 @@ export class Dirt {
     }
     this.pdead[p] = 1; this.pdmg[p] = 1
     const y = Math.round(this.pcy[p]); this.mark(y - 20, y + 20)
-    return { x: this.pcx[p] * this.cs - PW / 2, z: this.pcy[p] * this.cs - PD / 2, area: n * this.cs * this.cs, thick: n ? st / n : 0.5 }
+    const slot=this.popSlots[p]
+    slot.x=this.pcx[p]*this.cs-PW/2
+    slot.z=this.pcy[p]*this.cs-PD/2
+    slot.area=n*this.cs*this.cs
+    slot.thick=n ? st/n : .5
+    return slot
   }
 
   // ---------------------------------------------------------------- テクスチャへ詰める
@@ -235,7 +259,7 @@ export class Dirt {
       const o = k << 2
       b0[o] = clamp(thick[k] * 255, 0, 255); b0[o + 1] = clamp(thin[k] * 255, 0, 255); b0[o + 2] = clamp(grease[k] * 255, 0, 255); b0[o + 3] = clamp(sauce[k] * 255, 0, 255)
       b1[o] = clamp(water[k] * 80, 0, 255); b1[o + 1] = clamp(foam[k] * 255, 0, 255); b1[o + 2] = clamp(soft[k] * 255, 0, 255); b1[o + 3] = clamp(dw[k] * 80, 0, 255)
-      b2[o] = clamp(dmgc[k] * 255, 0, 255); b2[o + 1] = clamp(shine[k] * 255, 0, 255); b2[o + 2] = 0; b2[o + 3] = 255
+      b2[o] = clamp(dmgc[k] * 255, 0, 255); b2[o + 1] = clamp(shine[k] * 255, 0, 255)
     }
     this.dY0 = this.H; this.dY1 = -1
     return true

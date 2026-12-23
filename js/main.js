@@ -1,12 +1,12 @@
 // 鉄板掃除シミュレーター（Scrape It Clean）。GameController / InputManager / CameraController / ToolController / UI をここにまとめる。
 window.__jsUp = true
 import * as THREE from 'three'
-import { Dirt, PW, PD } from './dirt.js'
-import { Debris, SLOT } from './debris.js'
-import { Particles } from './particles.js'
-import { Fluid } from './fluid.js'
-import { Aud } from './audio.js?v=3'
-import * as S from './scene.js?v=3'
+import { Dirt, PW, PD } from './dirt.js?v=4'
+import { Debris, SLOT } from './debris.js?v=4'
+import { Particles } from './particles.js?v=4'
+import { Fluid } from './fluid.js?v=4'
+import { Aud } from './audio.js?v=4'
+import * as S from './scene.js?v=4'
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -43,24 +43,25 @@ renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x0a0b10, 7, 15)
 const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40)
-const envTex = S.buildEnv(renderer); scene.environment = envTex; scene.environmentIntensity = 1.0
+const { maps, ready: texturesReady } = S.loadSurfaces()
+const high = quality !== 'lo'
 const glowTex = S.glowTexture()
-const stall = S.buildStall(scene, glowTex)
+const stall = S.buildStall(scene, glowTex, maps, high)
 // 夜の屋台の明かり: 奥の蛍光灯から鉄板を斜めに照らす暖色（key）。磨いた所にだけ強い照り返しが出る
-scene.add(new THREE.HemisphereLight(0x8a96c0, 0x2a1408, 0.32))
-const key = new THREE.SpotLight(0xffd9a8, 0.6, 9, 0.8, 0.85, 1.6); key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25); scene.add(key, key.target)
+scene.add(new THREE.HemisphereLight(0xb6cae8, 0x422517, 0.59))
+const key = new THREE.SpotLight(0xffdfb5, 1.38, 9, 0.8, 0.85, 1.6); key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25); scene.add(key, key.target)
 const lamps = [[-0.9, 1.45, 0.15, 0.9], [0.95, 1.5, -0.35, 0.9], [0.1, 1.6, 0.9, 0.5]].map(([x, y, z, i]) => { const l = new THREE.PointLight(0xffd6a6, i, 7, 2); l.position.set(x, y, z); scene.add(l); return l })
-const rim = new THREE.DirectionalLight(0x9fb6ff, 0.35); rim.position.set(-2, 2.5, 3); scene.add(rim)
-const warm = new THREE.DirectionalLight(0xffcf9a, 0.45); warm.position.set(2.2, 2.4, 1.5); scene.add(warm)
+const rim = new THREE.DirectionalLight(0xb8d1ff, 0.46); rim.position.set(-2, 2.5, 3); scene.add(rim)
+const warm = new THREE.DirectionalLight(0xffd1a6, 0.56); warm.position.set(2.2, 2.4, 1.5); scene.add(warm)
 
-let dirt = new Dirt(quality), plate = S.makePlateMaterial(dirt, envTex)
-const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD).rotateX(-Math.PI / 2), plate.material); scene.add(plateMesh)
+let dirt = new Dirt(quality), plate = S.makePlateMaterial(dirt, maps, high)
+const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD, high ? 144 : 1, high ? 108 : 1).rotateX(-Math.PI / 2), plate.material); scene.add(plateMesh)
 const fluid = new Fluid(dirt)
-const debris = new Debris(scene, quality === 'lo' ? 520 : 900)
+const debris = new Debris(scene, high ? 900 : 520, maps.crust, high ? dirt : null)
 const crumbs = new Particles(scene, quality === 'lo' ? 260 : 520, false)
-const steam = new Particles(scene, quality === 'lo' ? 120 : 240, true)
+const steam = new Particles(scene, quality === 'lo' ? 120 : 240, true, quality === 'lo' ? null : maps.patina)
 const dust = new Particles(scene, quality === 'lo' ? 90 : 160, true)
-const TM = S.buildTools(envTex)
+const TM = S.buildTools(maps)
 for (const k in TM.T) scene.add(TM.T[k].root)
 scene.add(TM.shadow); scene.add(TM.stream)
 
@@ -69,7 +70,7 @@ const G = {
   mode: 'boot', tool: 'scraper', hover: null, pressed: false, pos: { x: 0.2, z: 0.2 }, last: { x: 0.2, z: 0.2 }, tgt: { x: 0.2, z: 0.2 }, heading: Math.atan2(-1, 0), speed: 0, h: 0.1,
   zoom: 1, panX: 0, panZ: 0, yaw: 0, time: 0, prog: 0, progAcc: 0, dirtyBlocks: 0, doneT: 0, hintT: 0, hintShown: {}, tut: !LS.get('tutdone', false),
   cloth: { load: 0 }, ice: null, fps: 0, frames: 0, shake: 0, hintGlow: 0, stats: {}, manual: false, seed: 0, uiTop: 58, uiBot: 120, check: 0, popCount: 0,
-  audio: { tool: 'scraper', speed: 0, contact: false, dirt: 0, carbon: 0, pour: 0, steam: 0, melt: 0, wet: 0, pile: 0, pushing: 0 },
+  audio: { tool: 'scraper', speed: 0, contact: false, dirt: 0, carbon: 0, pour: 0, heat: 0, steam: 0, melt: 0, wet: 0, pile: 0, pushing: 0 },
 }
 const ptrs = new Map()
 const ray = new THREE.Raycaster(), pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v3 = new THREE.Vector3(), v2 = new THREE.Vector2()
@@ -88,7 +89,7 @@ function fitCamera() {
   camera.aspect = asp; camera.fov = portrait ? 38 : 32; camElev = portrait ? 1.1 : 0.98
   G.yaw = portrait ? Math.PI / 2 : 0
   if (portrait) { key.position.set(-1.25, 1.75, 0.1); key.target.position.set(0.25, 0, 0) } else { key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25) }
-  if (plate) plate.u.uGlint.value.set(portrait ? -0.6 : 0, 0.8, portrait ? 0 : -0.6)
+  if (plate) plate.u.uGlint.value.set(portrait ? -.46 : 0, portrait ? .89 : .83, portrait ? 0 : -.56)
   const th = Math.tan(camera.fov * Math.PI / 360), Wd = portrait ? PD : PW, Dp = portrait ? PW : PD
   const dW = (Wd * 1.04 / 2) / (th * asp), dH = (Dp * Math.sin(camElev) * 1.04 / 2 + 0.2) / th * (h / (h - G.uiTop - G.uiBot))
   baseDist = Math.max(dW, dH)
@@ -178,10 +179,16 @@ function emitCrumbs(x, z, n, vx, vz, spread = 0.5, size = 0.006) {
   for (let i = 0; i < n; i++) { const g = rnd(0.015, 0.09); crumbs.emit(x + rnd(-0.01, 0.01), 0.006, z + rnd(-0.01, 0.01), vx * 0.4 + rnd(-spread, spread), rnd(0.35, 1.5), vz * 0.4 + rnd(-spread, spread), size * rnd(0.6, 1.5), g * 1.1, g * 0.95, g * 0.85, rnd(0.6, 1.3), 1) }
 }
 function emitSteam(x, z, n, strength = 1) {
-  for (let i = 0; i < n; i++) steam.emit(x + rnd(-0.04, 0.04), 0.02, z + rnd(-0.04, 0.04), rnd(-0.05, 0.05), rnd(0.18, 0.4) * strength, rnd(-0.05, 0.05), rnd(0.1, 0.2), 1, 0.9, 0.78, rnd(1.0, 1.8), rnd(0.07, 0.15), 2.2)
+  for (let i = 0; i < n; i++) steam.emit(x + rnd(-0.04, 0.04), 0.02, z + rnd(-0.04, 0.04), rnd(-0.05, 0.05), rnd(0.18, 0.4) * strength, rnd(-0.05, 0.05), rnd(0.1, 0.2), 1, .965, .91, rnd(.82, 1.56), rnd(.12, .215), 2.45)
 }
 function emitPuff(x, z, n, r, g, b) { for (let i = 0; i < n; i++) dust.emit(x + rnd(-0.02, 0.02), 0.015, z + rnd(-0.02, 0.02), rnd(-0.12, 0.12), rnd(0.05, 0.22), rnd(-0.12, 0.12), rnd(0.03, 0.06), r, g, b, rnd(0.5, 1.0), 0.35, 1.6) }
-function emitDrops(x, z, n) { for (let i = 0; i < n; i++) crumbs.emit(x + rnd(-0.015, 0.015), 0.16, z + rnd(-0.015, 0.015), rnd(-0.1, 0.1), rnd(0, 0.3), rnd(-0.1, 0.1), 0.007, 0.72, 0.85, 0.95, rnd(0.35, 0.6), 0.8) }
+function emitDrops(x,z,n,heat) {
+  for(let i=0;i<n;i++) {
+    const a=rnd(0,Math.PI*2), speed=rnd(.12,.33)+heat*.32
+    crumbs.emit(x,.013,z,Math.cos(a)*speed,rnd(.23,.68)+.6*heat,Math.sin(a)*speed,
+      rnd(.011,.024),.86,.91,.94,rnd(.38,.77),.94,heat)
+  }
+}
 
 // ================================================================ 道具を使う（毎フレーム）
 const SCR = { K: 8, power: 1, erode: 1, dust: 1, thin: 0.5, grease: 0.1, sauce: 0.18 }
@@ -195,9 +202,10 @@ function useTool(dt, p0x, p0z, x, z) {
   if (tool === 'scraper' || tool === 'spatula' || tool === 'stone') {
     if (moved < 1e-5) return
     const o = tool === 'scraper' ? SCR : tool === 'spatula' ? SPA : STN
-    const out = dirt.scrape(p0x, p0z, x, z, hx, hz, hw, { ...o, speed: sp })
+    o.speed = sp
+    const out = dirt.scrape(p0x, p0z, x, z, hx, hz, hw, o)
     a.carbon = out.onCarbon
-    for (const c of out.crumbs.slice(0, 5)) { const g = 0.03 + Math.random() * 0.05; crumbs.emit(c[0], 0.006, c[1], hx * sp * 0.25 + rnd(-0.3, 0.3), rnd(0.3, 1.1) * c[2], hz * sp * 0.25 + rnd(-0.3, 0.3), 0.005 * rnd(0.7, 1.4), g * 1.1, g * 0.95, g * 0.85, rnd(0.5, 1.1), 1) }
+    for (const c of out.crumbs) { const g = 0.03 + Math.random() * 0.05; crumbs.emit(c[0], 0.006, c[1], hx * sp * 0.25 + rnd(-0.3, 0.3), rnd(0.3, 1.1) * c[2], hz * sp * 0.25 + rnd(-0.3, 0.3), 0.005 * rnd(0.7, 1.4), g * 1.1, g * 0.95, g * 0.85, rnd(0.5, 1.1), 1) }
     if (tool === 'stone' && out.removed > 0.01 && Math.random() < 0.8) emitPuff(x, z, 1, 0.35, 0.34, 0.32)
     if (out.crack) { Aud.grain(3200 + Math.random() * 1500, 7, 0.1, 0.02, { att: 0.001 }); G.shake = Math.max(G.shake, 0.3) }
     for (const p of out.pops) onPop(p, hx, hz, sp)
@@ -217,8 +225,9 @@ function useTool(dt, p0x, p0z, x, z) {
   } else if (tool === 'water') {
     const amt = 5.5 * dt; fluid.pour(x, z, amt, 0.07, 'water'); a.pour = 1
     fluid.cool(x, z, 0.0025 * dt * 60)
-    emitDrops(x, z, 2)
-    if (fluid.getTemp(x, z) > 0.35 && Math.random() < 0.5) emitSteam(x, z, 1, 0.8)
+    a.heat=clamp((fluid.getTemp(x,z)-.32)*3.4,0,1)
+    emitDrops(x,z,quality==='lo' ? 1 : 2,a.heat)
+    if (Math.random()<.84*a.heat) emitSteam(x,z,1,.74+.51*a.heat)
   } else if (tool === 'cleaner') {
     fluid.pour(x, z, 1.7 * dt, 0.055, 'cleaner'); a.pour = 0.8
   } else if (tool === 'ice') {
@@ -235,12 +244,18 @@ function iceStep(dt, x, z, moved) {
   if (Math.random() < (0.4 + tp) * 0.7) emitSteam(x, z, 1 + (tp > 0.5 ? 1 : 0), 1.1)
   if (ic.size < 0.008) { G.ice = null; Aud.play('splash', { vol: 0.12, rate: 1.8, dur: 0.2 }); if (G.pressed) { G.ice = { x, z, size: ICE0 } } }
 }
+const chipMotion = {thick:0,vx:0,vz:0,vr:0}
 function onPop(p, hx, hz, sp) {
   G.popCount++
   const n = clamp(Math.round(p.area / 0.0032), 1, 3), r = Math.sqrt(p.area / n / Math.PI) * 1.3
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, off = n > 1 ? 0.02 : 0, s = (0.25 + Math.random() * 0.5) + Math.min(1, sp) * 0.45
-    debris.spawn(0, p.x + Math.cos(a) * off, p.z + Math.sin(a) * off, r * (0.8 + Math.random() * 0.4), { thick: p.thick, vx: hx * s * 0.8 + Math.cos(a) * 0.35, vz: hz * s * 0.8 + Math.sin(a) * 0.35, vr: (Math.random() - 0.5) * 9 })
+    const size=r*(.8+Math.random()*.4)
+    chipMotion.thick=p.thick
+    chipMotion.vx=hx*s*.8+Math.cos(a)*.35
+    chipMotion.vz=hz*s*.8+Math.sin(a)*.35
+    chipMotion.vr=(Math.random()-.5)*9
+    debris.spawn(0,p.x+Math.cos(a)*off,p.z+Math.sin(a)*off,size,chipMotion)
   }
   emitCrumbs(p.x, p.z, 10 + (Math.random() * 6 | 0), hx * sp, hz * sp, 0.7, 0.007); emitPuff(p.x, p.z, 3, 0.12, 0.1, 0.09)
   Aud.play('crack', { vol: 0.5 + 0.4 * Math.min(1, p.area / 0.007), rate: 0.9 + Math.random() * 0.4 })
@@ -260,7 +275,8 @@ function updateCloth() {
   $('#swap').hidden = !(G.tool === 'cloth' && l > 0.55)
 }
 const _blade = { active: false, x: 0, z: 0, px: 0, pz: 0, hx: 0, hz: 1, hw: 0.1, speed: 0, skip: null }
-let lastProg = 0, probeAcc = 0
+const blades = [_blade], jitter = new THREE.Vector3()
+let probeAcc = 0
 function update(dt) {
   G.time += dt
   const k = 1 - Math.exp(-dt * 34), px = G.pos.x, pz = G.pos.z
@@ -278,7 +294,7 @@ function update(dt) {
   // 破片・食材
   const td = TD[G.tool]; _blade.active = !!(G.pressed && td.push && ptrs.size <= 1); _blade.x = G.pos.x; _blade.z = G.pos.z; _blade.px = G.last.x - dx; _blade.pz = G.last.z - dz
   _blade.hx = hx; _blade.hz = hz; _blade.hw = td.hw; _blade.speed = G.speed; _blade.px = px; _blade.pz = pz
-  const pushed = debris.step(dt, [_blade]); a.pushing = pushed
+  const pushed = debris.step(dt, blades); a.pushing = pushed
   // 氷のかけらの融解（盤の上に置かれた物）
   for (const it of debris.items) if (it.kind === 4 && !it.falling) {
     const tp = fluid.getTemp(it.x, it.z); it.r -= (0.002 + 0.006 * tp) * dt; fluid.pour(it.x, it.z, (0.06 + 0.1 * tp) * dt * 8, 0.045, 'water'); fluid.cool(it.x, it.z, 0.002 * dt * 60)
@@ -289,8 +305,8 @@ function update(dt) {
   fluid.step(dt)
   // 水たまりからの蒸気（ときどき）
   probeAcc += dt; if (probeAcc > 0.12) { probeAcc = 0; for (let i = 0; i < 3; i++) { const bi = (Math.random() * fluid.act.length) | 0; if (fluid.act[bi] > 0) { const bx0 = (bi % fluid.bx) * 16 + (Math.random() * 16 | 0), by0 = ((bi / fluid.bx) | 0) * 16 + (Math.random() * 16 | 0), kq = by0 * dirt.W + bx0; if (kq < dirt.N && dirt.water[kq] > 0.4) { const x = (bx0 + 0.5) * dirt.cs - PW / 2, z = (by0 + 0.5) * dirt.cs - PD / 2; if (fluid.getTemp(x, z) > 0.42 && Math.random() < 0.6) emitSteam(x, z, 1, 0.6) } } } }
-  a.steam = clamp(steam.liveCount / 50, 0, 1)
   crumbs.update(dt, 9.8); steam.update(dt, 0); dust.update(dt, 0)
+  a.steam = clamp(steam.liveCount / 50, 0, 1)
   // 進み具合
   G.progAcc += dt
   if (G.progAcc > 0.33) { G.progAcc = 0; calcProgress() }
@@ -385,6 +401,7 @@ function snap(w = 720) {
   for (const k in TM.T) { vis[k] = TM.T[k].root.visible; TM.T[k].root.visible = false }
   TM.shadow.visible = false; TM.stream.visible = false
   dirt.pack() && (plate.tex.dirt.needsUpdate = plate.tex.fluid.needsUpdate = plate.tex.extra.needsUpdate = true)
+  debris.sync()
   renderer.render(scene, camera)
   const c = document.createElement('canvas'), r = canvas.height / canvas.width; c.width = w; c.height = Math.round(w * r)
   c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); const url = c.toDataURL('image/jpeg', 0.84)
@@ -417,23 +434,35 @@ function showResult() {
 
 // ================================================================ メインループ
 function packTextures(force) {
+  if (force) plate.tex.stat.needsUpdate = true
   if (dirt.pack() || force) { plate.tex.dirt.needsUpdate = plate.tex.fluid.needsUpdate = plate.tex.extra.needsUpdate = true }
 }
 let lastT = performance.now(), fAcc = 0, fN = 0, packTick = 0
+const nozzle = new THREE.Vector3(), streamAxis = new THREE.Vector3(), up = new THREE.Vector3(0,1,0)
 function toolPose(dt) {
   const t = G.tool, M = TM.T[t]; if (!M) return
   const hover = !(G.pressed && ptrs.size <= 1), targetH = hover ? 0.07 : 0.0045
   G.h += (targetH - G.h) * Math.min(1, dt * 22)
   const shake = G.shake * (G.pressed ? 1 : 0)
   M.root.position.set(G.pos.x, G.h + (Math.random() - 0.5) * 0.0025 * shake, G.pos.z); M.root.rotation.y = Math.atan2(Math.sin(G.heading), Math.cos(G.heading))
-  M.rig.rotation.z = (hover ? 0.2 : 0) + (Math.random() - 0.5) * 0.05 * shake
+  M.rig.rotation.z = (hover ? -.09 : 0) + (Math.random() - 0.5) * 0.05 * shake
   M.root.visible = (G.mode === 'play' || G.mode === 'pause' || G.mode === 'done') && (G.hover || G.pressed)
   if (t === 'ice') { const ic = G.ice; M.ice.visible = !!ic || hover; const s = ic ? ic.size / 0.036 : ICE0 / 0.036; M.ice.scale.setScalar(Math.max(0.05, s)); M.ice.position.y = 0.035 * s }
   // 水・洗剤の流れ
   const pouring = G.pressed && (t === 'water' || t === 'cleaner') && ptrs.size <= 1
   TM.stream.visible = pouring
-  if (pouring) { const b = M.bottle; const sy = 0.2 - 0.01; TM.stream.scale.set(1, Math.max(0.02, sy), 1); TM.stream.position.set(G.pos.x, sy / 2, G.pos.z); TM.stream.material.color.set(t === 'water' ? 0xbfe0ff : 0xf3f0c8); TM.stream.material.opacity = t === 'water' ? 0.55 : 0.8; void b }
-  TM.shadow.visible = M.root.visible; const ss = TD[t].hw * 2.6; TM.shadow.scale.set(ss, ss * 0.7, 1); TM.shadow.position.set(G.pos.x - 0.03, 0.0015, G.pos.z + 0.02); TM.shadow.material.opacity = hover ? 0.22 : 0.5
+  if (pouring) {
+    M.tip.getWorldPosition(nozzle)
+    streamAxis.set(G.pos.x,0,G.pos.z)
+    TM.stream.position.lerpVectors(streamAxis,nozzle,.5)
+    streamAxis.subVectors(nozzle,streamAxis)
+    const radius=t==='water' ? 1+.08*Math.sin(G.time*37) : .68
+    TM.stream.scale.set(radius,streamAxis.length(),radius)
+    TM.stream.quaternion.setFromUnitVectors(up,streamAxis.normalize())
+    TM.stream.material.color.set(t==='water' ? 0xbfe0ff : 0xf3f0c8)
+    TM.stream.material.opacity=t==='water' ? .55 : .8
+  }
+  TM.shadow.visible = M.root.visible; const ss = TD[t].hw * 2.6; TM.shadow.scale.set(ss, ss * 0.7, 1); TM.shadow.position.set(G.pos.x - 0.03, high ? .005 : .0015, G.pos.z + 0.02); TM.shadow.material.opacity = hover ? 0.22 : 0.5
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -448,7 +477,7 @@ function frame(now) {
 function render(dt) {
   const sway = G.mode === 'title' ? Math.sin(performance.now() * 0.00025) * 0.12 : 0
   if (G.mode === 'title') G.zoom = 0.86
-  const sh = G.shake * 0.004; placeCamera(sway); if (sh > 0.0002) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh))
+  const sh = G.shake * 0.004; placeCamera(sway); if (sh > 0.0002) camera.position.add(jitter.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh))
   plate.u.uTime.value = performance.now() / 1000
   G.check = Math.max(0, G.check - dt); plate.u.uHint.value = G.check > 0 ? Math.min(1, G.check) : 0
   if (G.hintT > 0) { G.hintT -= dt; if (G.hintT <= 0) $('#hint').hidden = true; else if (G.hintT < 0.5) $('#hint').style.opacity = G.hintT * 2 }
@@ -466,7 +495,10 @@ async function boot() {
   Aud.vol = LS.get('vol', 0.8); Aud.muted = LS.get('mute', false); $('#sndW').style.display = Aud.muted ? 'none' : ''
   step(30); await tick()
   dirt.reset(qs.get('seed') ? +qs.get('seed') : 7); fluid.reset(); for (const f of dirt.foodSpec) debris.spawn(f.kind, f.x, f.z, f.size, { rot: f.rot, stuck: true })
-  step(70); await tick()
+  step(70); await texturesReady
+  scene.environment = S.buildEnv(renderer, maps.night)
+  requestAnimationFrame(frame)
+  await tick()
   G.uiTop = 0; G.uiBot = 150; fitCamera(); packTextures(true)
   G.mode = 'title'; selectTool('scraper'); for (const k in TM.T) TM.T[k].root.visible = false
   applyLang(); step(100)
@@ -477,7 +509,6 @@ async function boot() {
   void msg
 }
 addEventListener('resize', () => { if (G.mode === 'title') { G.uiTop = 0; G.uiBot = 150 } else { G.uiTop = 58; G.uiBot = 128 } fitCamera() })
-requestAnimationFrame(frame)
 boot()
 
 // 検査用の窓口（テストで道具を決まった道筋で動かす）
