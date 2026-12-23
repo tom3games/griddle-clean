@@ -1,15 +1,15 @@
 // 鉄板と屋台の絵（GriddleSurface）。汚れのデータを材質（色・粗さ・金属感・凹凸）へ変換するシェーダーが中心。
 import * as THREE from 'three'
-import { rounded, iceBlock } from './forms.js?v=4'
-import { PW, PD } from './dirt.js?v=4'
-import { SLOT } from './debris.js?v=4'
+import { rounded, iceBlock } from './forms.js?v=5'
+import { PW, PD } from './dirt.js?v=5'
+import { SLOT } from './debris.js?v=5'
 
 // JPEGに焼いた法線のRGは鉄板の+X,+Z、Bは高さ。色の変換は木目だけ。
 export function loadSurfaces() {
   const maps = {}, loader = new THREE.TextureLoader()
   const ready = Promise.all(['steel', 'crust', 'patina', 'night', 'wood', 'weave'].map(name =>
     new Promise(resolve => {
-      const t = loader.load('tex/' + name + '.jpg?v=4', resolve, undefined, () => {
+      const t = loader.load('tex/' + name + '.jpg?v=5', resolve, undefined, () => {
         // 画像が読めない場合にも他の素材で起動を続ける
         const fallback = document.createElement('canvas')
         fallback.width = fallback.height = 1
@@ -35,10 +35,12 @@ uniform vec2 uTexel;
 uniform float uTime, uHint;
 uniform vec3 uGlint;
 varying vec2 vGUv;
+// 厚い焦げの内部では剥離単位ごとの厚さの差を抑え、剥がれた端に段差を残す
+float crustHeight(float h){ return min(h,.43)*1.54+.13*h; }
 // 1セル離れた面の高さ。水の縁は表面張力で持ち上がる
 vec2 relief(vec2 uv){
   vec4 a = texture2D(tDirt, uv);
-  return vec2(a.r + .085*a.g + .14*a.a, smoothstep(.0,.085,texture2D(tFluid, uv).r));
+  return vec2(crustHeight(a.r) + .085*a.g + .14*a.a, smoothstep(.0,.085,texture2D(tFluid, uv).r));
 }
 `
 const FRAG_LAYERS = `
@@ -55,7 +57,7 @@ vec4 dA = texture2D(tDirt,gUv), dF = texture2D(tFluid,gUv), dX = texture2D(tExtr
 vec3 iron = texture2D(tSteel,metres*.43).rgb;
 vec3 charTex = texture2D(tCrust,gUv*vec2(1.35,1.0125),-.45).rgb;
 vec3 stain = texture2D(tPatina,metres*.47).rgb;
-vec4 dS = texture2D(tStat,gUv + (charTex.rg-.5)*uTexel*1.65);
+vec4 dS = texture2D(tStat,gUv + (charTex.rg-.5)*uTexel*.78);
 float thick=dA.r, thin=dA.g, grease=dA.b, sauce=dA.a, shine=dX.g, dmg=dX.r;
 float water=dF.r*3.1875, foam=dF.g;
 float wetM=smoothstep(.012,.18,water);
@@ -70,53 +72,52 @@ float blotch=clamp((stain.r-.22)*3.0+.24*(dS.a-.5),0.,1.);
 float cuts = iron.b-.5;
 vec2 stroke = (dX.ba*255.-128.)/127.;
 float scrape = length(stroke)*(1.-shine*.85);
-float heat = smoothstep(.18,.82,dS.a+.22*grain)*(1.-shine);
-vec3 steel = mix(vec3(.43,.46,.51),vec3(.46,.34,.22),heat*.65);
-steel = mix(steel, vec3(.64,.67,.7),shine*.8);
-steel *= clamp(.88+.52*cuts+.19*blotch+.22*scrape,.42,1.32);
-vec3 col = steel * mix(vec3(1.),vec3(.76,.55,.33),grease);
-// 薄い焼き付きには地金が透ける。縁に煮詰まった褐色の膜を残す
-float thinM = smoothstep(.04,.87,thin*(.88+.45*blotch+.72*grain));
+// 刃の横方向の凹凸と、地金に残っている細かい研磨傷。新しい削り跡は艶を抑える
+vec3 steel = mix(vec3(.27,.291,.31),vec3(.39,.406,.42),shine);
+steel *= clamp(.96+.82*cuts+.12*(blotch-.5)-.18*scrape,.52,1.15);
+vec3 col = steel * mix(vec3(1.),vec3(.74,.68,.59),grease);
+float thinM = smoothstep(.035,.78,thin*(.99+.22*blotch+.51*grain));
 float film = smoothstep(.0,.24,thin)*(1.-thinM);
 float sauceM = smoothstep(.012,.58,sauce*(1.+grain));
 float thickM = smoothstep(.04,.36,thick*(1.+grain));
 float dirtM=max(thickM,max(thinM,sauceM));
-col *= mix(vec3(1.),vec3(.48,.26,.11),film);
-vec3 burnt = mix(vec3(.027,.013,.007),vec3(.145,.059,.018),blotch*blotch);
-col = mix(col,burnt*clamp(1.+1.4*grain,.28,1.8),thinM*.96);
-col = mix(col,mix(vec3(.096,.021,.005),vec3(.32,.088,.015),blotch),sauceM);
-float crackW=.94+1.85*dmg;
-float crackM=(1.-smoothstep(.18*crackW,crackW,dS.r*21.25+grain*.9)) * thickM;
-float toast = clamp(.22+grain*1.65+.42*blotch-.31*thick+.12*dmg,0.,1.);
-vec3 carbon = mix(vec3(.009,.006,.004),vec3(.099,.042,.014),toast*toast);
-carbon += vec3(.085,.024,.004)*(1.-smoothstep(.15,.62,thick));
+col *= mix(vec3(1.),vec3(.46,.34,.25),film);
+float patchiness=smoothstep(.23,.78,dS.a+.34*grain);
+vec3 burnt=mix(vec3(.014,.010,.008),vec3(.068,.045,.031),.62*blotch+.38*patchiness);
+col=mix(col,burnt*clamp(.85+1.48*grain,.25,1.55),thinM);
+col=mix(col,mix(vec3(.026,.014,.01),vec3(.091,.048,.027),patchiness),sauceM);
+// 溝の側面を傾け、奥ほど入射光を遮る。擦ると浅い枝も開く
+float split=thickM*(1.+1.35*dmg);
+float cavity=smoothstep(.015,.65,dS.r*split);
+float toast=clamp(.14+.48*patchiness+.24*blotch+.86*grain,0.,1.);
+vec3 carbon=mix(vec3(.008,.006,.005),vec3(.052,.038,.03),toast*toast);
 col=mix(col,carbon,thickM);
-col=mix(col,vec3(.002,.001,.0008)+vec3(.097,.032,.008)*dmg*dmg,crackM);
 vec2 dx=vec2(uTexel.x,0.), dz=vec2(0.,uTexel.y);
 vec2 leftH=relief(gUv-dx), rightH=relief(gUv+dx), backH=relief(gUv-dz), frontH=relief(gUv+dz);
 vec2 slope=vec2(leftH.x-rightH.x,backH.x-frontH.x);
-float occlusion=clamp(1.+(4.*(thick+.085*thin+.14*sauce)-leftH.x-rightH.x-backH.x-frontH.x)*.48,.42,1.08);
+float occlusion=clamp(1.+(4.*(crustHeight(thick)+.085*thin+.14*sauce)-leftH.x-rightH.x-backH.x-frontH.x)*.48,.42,1.08);
 vec2 rimDist=min(vGUv,1.-vGUv)*vec2(2.4,1.8);
 if(abs(metres.y-.9)<.46 && gUv.x>.5) rimDist.x=1.;
 if(abs(metres.x-1.2)<.46 && gUv.y>.5) rimDist.y=1.;
 col*=occlusion*mix(.53,1.,smoothstep(0.,.042,min(rimDist.x,rimDist.y)));
 // 炭の気泡、ソースと油膜の細かい照り、刃が走った方向の研ぎ目
-vec2 metalN=(iron.rg-.5)*mix(.32,.105,shine)+stroke*.047*(1.-shine);
-vec2 crustN=(charTex.rg-.5)*(.24+.85*thickM+.13*sauceM);
-vec2 slopeW = mix(metalN,crustN,dirtM)+slope*.79;
-float oil=clamp(grease*(.8+grain)+sauceM*.6,0.,1.);
-float cleanR=mix(.30-.115*scrape-.14*cuts+.14*film,.105-.06*cuts,shine);
-float dirtR=mix(.54,.245,oil)+grain*.21;
-dirtR=mix(dirtR,.39-.14*blotch+.22*grain+.23*crackM,thickM);
+vec2 metalN=(iron.rg-.5)*mix(.36,.19,shine)+stroke*.059*(1.-shine);
+vec2 crustN=(charTex.rg-.5)*(.22+(.28+.42*patchiness)*thickM+.12*sauceM);
+crustN+=(dS.gb*255.-128.)/127.*split*.81;
+vec2 slopeW=mix(metalN,crustN,dirtM)+slope*.72;
+float oil=clamp(grease*(.49+.91*patchiness+.4*grain)+sauceM*.42,0.,1.);
+float cleanR=mix(.48+.06*scrape+.08*film,.345,shine)-.13*cuts;
+float dirtR=mix(.63,.29,oil)+grain*.16;
+dirtR=mix(dirtR,.65-.23*patchiness+.14*grain+.13*cavity,thickM);
 float gRough=mix(cleanR,dirtR,dirtM);
-float gMetal=(.91-.26*grease-.29*film)*(1.-dirtM);
+float gMetal=(.81-.05*shine-.23*grease-.25*film)*(1.-dirtM);
 // 表面のうねりと水際のレンズ。濁りは溶けたソースと油の濃度から取る
 vec2 lip=vec2(leftH.y-rightH.y,backH.y-frontH.y);
 vec2 ripples=vec2(sin(metres.x*92.+uTime*7.+grain),cos(metres.y*81.-uTime*6.+grain));
 slopeW=mix(slopeW,.013*ripples+.035*crustN,wetM)+lip*.39;
 float sediment=clamp(dF.a/max(dF.r,.022)*2.8,0.,1.);
 col*=1.-.28*wetM;
-col=mix(col,vec3(.19,.074,.019)*(.85+grain*.42),sediment*wetM*.88);
+col=mix(col,vec3(.105,.068,.041)*(.85+grain*.42),sediment*wetM*.88);
 col=mix(col,vec3(.85,.87,.87)*(.82+.3*grain),fo*.93);
 slopeW=mix(slopeW,(charTex.rg-.5)*.65,fo);
 gRough=clamp(mix(mix(gRough,.065+.045*sediment,wetM),.41,fo),.065,.84);
@@ -127,23 +128,36 @@ vec3 gEmis=vec3(.1,.9,1.)*uHint*smoothstep(.4,.8,dsc)*(.35+.35*sin(uTime*6.));
 diffuseColor.rgb=col;
 `
 
-// 屋台の長い作業灯。反射の幅は表面の粗さと連動する
+// 長い反射を避け、油や濡れた部分だけに丸くぼけた明かりを足す
 const GLINT = `
 {
   vec3 R=reflect(-normalize(vViewPosition),normal);
   vec3 L=normalize(mat3(viewMatrix)*uGlint);
-  vec3 along=normalize(mat3(viewMatrix)*vec3(-uGlint.z,0.,uGlint.x));
-  float offAxis=dot(R,cross(L,along));
-  float strip=exp2(-offAxis*offAxis/(.0009+.15*gRough*gRough)-dot(R,along)*dot(R,along)*8.);
-  float coat=mix(.034*oil+.075*thickM,.47,wetM)*(1.-crackM)*(1.-fo);
-  totalEmissiveRadiance+=vec3(1.,.82,.61)*strip*coat*max(dot(L,R),0.);
+  float spot=exp2((dot(R,L)-1.)/(.0018+.038*gRough*gRough));
+  float coat=mix(.042*oil+.012*thickM,.36,wetM)*(1.-fo);
+  totalEmissiveRadiance+=vec3(1.,.87,.72)*spot*coat;
+}
+`
+
+// ACES の前に鉄板だけ反射色を抑え、強い光は滑らかに圧縮する。泡とヒントは別扱い
+const PLATE_LIGHT = `
+{
+  float dry=(1.-wetM)*(1.-fo);
+  float bare=(1.-dirtM)*dry;
+  vec3 light=outgoingLight;
+  float luminance=dot(light,vec3(.2126,.7152,.0722));
+  light=mix(light,vec3(luminance),.83*bare+.24*dirtM*dry);
+  float excess=max(luminance-.115,0.);
+  float shoulder=mix(.18,.32,shine);
+  light*=mix(1.,(.115+excess*shoulder/(excess+shoulder))/max(.115,luminance),dry);
+  outgoingLight=light*(1.-.82*cavity*dry)+gEmis;
 }
 `
 export function makePlateMaterial(dirt, maps, high) {
   const mk = (buf, fmt = THREE.RGBAFormat) => { const t = new THREE.DataTexture(buf, dirt.W, dirt.H, fmt, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t }
   const tex = { dirt: mk(dirt.b0), fluid: mk(dirt.b1), extra: mk(dirt.b2), stat: mk(dirt.b3) }
   const u = { tDirt: { value: tex.dirt }, tFluid: { value: tex.fluid }, tExtra: { value: tex.extra }, tStat: { value: tex.stat }, tSteel: { value: maps.steel }, tCrust: { value: maps.crust }, tPatina: { value: maps.patina }, uTexel: { value: new THREE.Vector2(1 / dirt.W, 1 / dirt.H) }, uTime: { value: 0 }, uHint: { value: 0 }, uGlint: { value: new THREE.Vector3(0, 0.8, -0.6) } }
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.9, envMapIntensity: 1.05, defines: high ? { DETAIL: 1 } : {} })
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.9, envMapIntensity: .72, defines: high ? { DETAIL: 1 } : {} })
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u)
     sh.vertexShader = sh.vertexShader
@@ -161,9 +175,10 @@ export function makePlateMaterial(dirt, maps, high) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMetal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix*vec4(nW,0.0)).xyz);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gEmis;\n' + GLINT)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLINT)
+      .replace('#include <opaque_fragment>', PLATE_LIGHT + '\n#include <opaque_fragment>')
   }
-  m.customProgramCacheKey = () => 'griddle4'
+  m.customProgramCacheKey = () => 'griddle5'
   return { material: m, tex, u }
 }
 
@@ -171,7 +186,7 @@ export function makePlateMaterial(dirt, maps, high) {
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
 
 export function buildEnv(renderer, night) {
-  // 鉄板に映り込む「夜の屋台」。磨いた金属は映る物で金属に見えるので、暗い所と明るい所の差をはっきり作る
+  // 鉄板やステンレスに映り込む夜の屋台
   const sc = new THREE.Scene()
   // 夜景を対数圧縮から戻す。PMREMを焼く一度だけ使う
   const street = new THREE.Mesh(new THREE.SphereGeometry(9, 40, 24), new THREE.ShaderMaterial({
@@ -186,12 +201,11 @@ export function buildEnv(renderer, night) {
   }))
   street.rotation.set(-.42, .6, .38)
   sc.add(street)
-  const glow = (x, y, z, w, h, c, k, map) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), map: map || null, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); return m }
-  // 天幕の赤白の縞（裏から電球に照らされている）
-  const st = canvasTex(256, 32, (c, w, h) => { for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#e8dccb' : '#b8281f'; c.fillRect(i * (w / 12), 0, w / 12, h) } })
-  glow(0, 4.6, -3.2, 9, 1.6, 0xffffff, 0.29, st); glow(-3.4, 4.6, 0, 1.6, 7, 0xffffff, 0.23, st); glow(0, 5.6, 1.5, 9, 3, 0x5a1612, 0.2)
-  // 屋台の蛍光灯（暖色）。鉄板の真ん中に細長い光の筋として映る位置
-  glow(0, 3.1, -2.3, 4.4, 0.1, 0xffe2b8, 3.2); glow(-2.3, 3.2, 0.1, 3.6, 0.1, 0xffe2b8, 3)
+  const glow = (x, y, z, w, h, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); return m }
+  // 天幕の裏地からの回り込み。電球以外の大きな面は低彩度・低輝度にする
+  glow(0,4.6,-3.2,9,1.6,0xffebd1,.17)
+  glow(-3.4,4.6,0,1.6,7,0xffebd1,.16)
+  glow(0,5.6,1.5,9,3,0xdecdb9,.14)
   // 吊るした裸電球の列
   for (let i = -5; i <= 5; i++) glow(i * 0.75, 3.7 - Math.cos(i / 5 * 1.4) * 0.4, -2.6, 0.18, 0.18, 0xffb35a, 7)
   for (let i = -3; i <= 3; i++) glow(i * 1.1, 4.2, 2.8, 0.16, 0.16, 0xffa850, 8)
@@ -199,11 +213,10 @@ export function buildEnv(renderer, night) {
   // 遠くの祭りの明かり（地平の近く）と、紺の夜空
   const fc = [0xff8a3a, 0xffd28a, 0xff5030, 0x7aa0ff, 0xffb060]
   for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, r = 7.2; glow(Math.cos(a) * r, 0.4 + (i * 37 % 7) * 0.18, Math.sin(a) * r, 0.25, 0.25, fc[i % 5], 3 + (i % 3) * 2) }
-  glow(1, 6.2, 1, 3.8, 2.1, 0xa0bbdb, 0.52)
-  glow(-2.0, 4.0, -.18, 3.4, .095, 0xffedcf, 2.7)
-  glow(2.7, 2.8, -2.3, 1.1, 3.2, 0xb0d9ff, .86)
+  glow(1, 6.2, 1, 3.8, 2.1, 0xe4dfd6, .22)
+  glow(2.7, 2.8, -2.3, 1.1, 3.2, 0xf3e5d2, .26)
   const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, 0.01); pm.dispose()
-  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() }); st.dispose(); night.dispose()
+  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() }); night.dispose()
   return rt.texture
 }
 

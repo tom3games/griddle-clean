@@ -1,14 +1,14 @@
 // 破片と食材（DebrisSystem）。InstancedMesh＋簡易物理。刃に押されて前に集まり、排出口から落ちて回収される。
 import * as THREE from 'three'
-import { iceBlock } from './forms.js?v=4'
-import { PW, PD } from './dirt.js?v=4'
+import { iceBlock } from './forms.js?v=5'
+import { PW, PD } from './dirt.js?v=5'
 
 export const SLOT = 0.46   // 排出口の半幅（m）。+Z 縁の中央と +X 縁の中央に開いている
-const SLOTS = ['chipA', 'chipB', 'noodle', 'cabbage', 'meat', 'ice', 'noodleB', 'noodleC', 'leafB']
+const SLOTS = ['chipA', 'chipB', 'noodle', 'cabbage', 'meat', 'ice', 'noodleB', 'noodleC', 'charredLeaf']
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 
-// 破断面を共有する二重の輪郭。反った上面と飴色の縁、炭化した裏面
+// 破断面を共有する二重の輪郭。反った上面と薄い破断面、炭化した裏面
 function chipGeo(seed, sides) {
   const pos=[], colors=[], indices=[], uv=[]
   for (let ring=0; ring<4; ring++) for (let i=0; i<sides; i++) {
@@ -20,7 +20,7 @@ function chipGeo(seed, sides) {
     pos.push(x,y,z)
     uv.push(.47+.084*x,.34+.084*z)
     const k=.34+hash(seed+i*5+ring)*.75
-    if (ring===1) colors.push(k*2.5,k*1.29,k*.67)
+    if (ring===1) colors.push(k*1.47,k*1.19,k*.96)
     else colors.push(k,k*.87,k*.77)
     const a=ring*sides+i,b=ring*sides+(i+1)%sides
     if (ring<3) indices.push(a,b,a+sides,b,b+sides,a+sides)
@@ -40,24 +40,30 @@ function chipGeo(seed, sides) {
 }
 
 function noodleGeo(seed) {
-  // 波打つだけでなく途中で折り返し、重なる所を持ち上げる
+  // 乾いて伸びた短い麺と、たるんで折り重なった麺。焼き切れた部分は面を張らない
   const shapes=[
-    [[-.96,-.3],[-.63,-.48],[-.28,.03],[-.5,.38],[-.72,.1],[-.3,-.12],[.04,.26],[.38,.2],[.52,-.26],[.94,-.08]],
-    [[-.84,.42],[-.7,-.14],[-.4,-.26],[-.15,.24],[.19,.36],[.31,-.15],[.72,-.42],[.89,-.13],[.61,.1]],
-    [[-.86,-.21],[-.69,.17],[-.49,.07],[-.28,-.32],[.24,-.19],[.49,.31],[.12,.42],[.04,.04],[.42,-.12],[.9,.18]]
+    [[-1,-.19],[-.66,-.08],[-.29,.24],[.06,.28],[.37,.11],[.56,-.16],[.98,-.26]],
+    [[-.96,.35],[-.64,-.13],[-.39,-.21],[-.07,-.04],[.32,-.08],[.63,-.39],[.94,-.24]],
+    [[-.93,-.23],[-.52,-.07],[-.24,.27],[.15,.38],[.42,.18],[.19,-.1],[-.09,.03],[.26,.18],[.91,-.21]]
   ]
-  const path = new THREE.CatmullRomCurve3(shapes[seed].map(([x,z],i)=>new THREE.Vector3(x,.08*hash(i+seed)+(i===5 || i===7 ? .27 : 0),z)))
-  const rings=36, sides=7, g=new THREE.TubeGeometry(path,rings,1,sides,false)
+  const path=new THREE.CatmullRomCurve3(shapes[seed].map(([x,z],i)=>
+    new THREE.Vector3(x,.048*hash(i+seed)+(seed===2 && i===7 ? .18 : 0),z)))
+  const rings=36, sides=6, gap=[12,23,9][seed], gapLength=seed===1 ? 4 : 2
+  const g=new THREE.TubeGeometry(path,rings,1,sides,false)
+  const indices=Array.from(g.index.array)
+  indices.splice(gap*sides*6,gapLength*sides*6)
+  g.setIndex(indices)
   const p=g.attributes.position, color=new THREE.BufferAttribute(new Float32Array(p.count*3),3)
   for (let i=0;i<=rings;i++) {
     const center=path.getPointAt(i/rings)
-    const rad=(.117+.037*hash(i+seed))*(i===0 || i===rings ? .55 : 1)
+    const tip=Math.min(i,rings-i,Math.abs(i-gap),Math.abs(i-gap-gapLength))
+    const rad=(.066+.016*Math.sin(i*.39+seed)+.012*hash(i+seed))*Math.min(1,.46+tip*.28)
     for (let j=0;j<=sides;j++) {
       const k=i*(sides+1)+j, ny=p.getY(k)-center.y
-      p.setXYZ(k,center.x+(p.getX(k)-center.x)*rad,center.y+ny*rad*.89,center.z+(p.getZ(k)-center.z)*rad)
-      const char=THREE.MathUtils.smoothstep(Math.sin(i*.59+seed*9)+.9*hash(i+seed)+.26*ny,.77,1.65)
-      const k0=(.74+.28*ny+.21*hash(i*9+j%sides))*(1-.92*char)
-      color.setXYZ(k,k0,k0*(.93-.35*char),k0*.65)
+      p.setXYZ(k,center.x+(p.getX(k)-center.x)*rad,center.y+ny*rad*.88,center.z+(p.getZ(k)-center.z)*rad)
+      const char=THREE.MathUtils.smoothstep(Math.sin(i*.49+seed*9)+.69*hash(i+seed)+.19*ny,.26,1.51)
+      const c=(.78+.2*ny+.22*hash(i*9+j%sides))*(1-.91*char)*Math.min(1,.29+tip*.37)
+      color.setXYZ(k,c,c*(.9+.1*char),c)
     }
   }
   g.setAttribute('color',color)
@@ -65,19 +71,20 @@ function noodleGeo(seed) {
 }
 
 function cabbageGeo(seed) {
-  const g = new THREE.BoxGeometry(2,.075,2,12,1,10), p=g.attributes.position
-  const color = new THREE.BufferAttribute(new Float32Array(p.count*3),3)
+  // 一枚の薄い葉。葉脈と焼け縮んだ縁だけが濃く残る
+  const g=new THREE.PlaneGeometry(2,2,12,10).rotateX(-Math.PI/2), p=g.attributes.position
+  const color=new THREE.BufferAttribute(new Float32Array(p.count*4),4)
   for (let i=0;i<p.count;i++) {
     const u=p.getX(i), v=p.getZ(i), edge=Math.max(Math.abs(u),Math.abs(v))
-    const jitter=hash(Math.round(u*6)+Math.round(v*5)*13+seed)
+    const jitter=hash(i+seed)
     const rib=Math.exp(-v*v*64)
-    const fold=.15*Math.sin(7*u+v*3+seed)+.13*Math.sin(v*7-u*4)
-    const z=v*(.76-.26*u*u+.22*jitter)+.14*Math.cos(4*u+seed)
-    p.setXYZ(i,u*(1.04-.16*v*v)+.13*jitter,.12+fold+.39*v*v+.13*rib+p.getY(i)+.15*edge*jitter,z)
-    const burnt=THREE.MathUtils.smoothstep(edge+.36*jitter,.89,1.37)
-    const vein=.17*Math.max(0,Math.cos(16*u+Math.abs(v)*6))+rib*.69
-    const c=(1-.91*burnt)*(.69+.37*jitter)
-    color.setXYZ(i,c*(.94+vein+.42*burnt),c*(.94+.37*vein-.61*burnt),c*(.46+vein))
+    const fold=.075*Math.sin(7*u+v*3+seed)+.07*Math.sin(v*7-u*4)
+    const z=v*(.56-.28*u*u+.18*jitter)+.14*Math.cos(4*u+seed)
+    p.setXYZ(i,u*(.96-.19*v*v)+.105*jitter,.07+fold+.17*v*v+.05*rib+.15*edge*jitter,z)
+    const burnt=THREE.MathUtils.smoothstep(edge+.4*jitter,.82,1.32)
+    const vein=.23*Math.max(0,Math.cos(16*u+Math.abs(v)*6))+rib*.5
+    const c=(1-.89*burnt)*(.69+.37*jitter)
+    color.setXYZW(i,c*(.89+vein+.38*burnt),c*(1+.29*vein-.5*burnt),c*(.86+vein),Math.min(.95,.45+.35*burnt+.6*vein+.15*jitter))
   }
   g.setAttribute('color',color)
   g.computeVertexNormals()
@@ -95,12 +102,12 @@ export class Debris {
     this.uid = 0; this.cap = cap; this.items = []; this.pool = []; this.onCollect = null
     this.collected = [0, 0, 0, 0, 0]; this.spawned = [0, 0, 0, 0, 0]
     const ice=iceBlock()
-    const chip=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.37,flatShading:true,bumpMap:crust,bumpScale:.83})
-    const noodle=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.29})
-    const leaf=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.41,side:THREE.DoubleSide})
+    const chip=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.49,flatShading:true,bumpMap:crust,bumpScale:.53})
+    const noodle=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.43})
+    const leaf=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.54,side:THREE.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true})
     const meat=new THREE.MeshStandardMaterial({roughness:.43})
-    const geos=[chipGeo(1,11),chipGeo(9,9),noodleGeo(0),cabbageGeo(3),blobGeo(5,1,.35),ice.g,noodleGeo(1),noodleGeo(2),cabbageGeo(7)]
-    const mm=[chip,chip,noodle,leaf,meat,ice.mat,noodle,noodle,leaf]
+    const geos=[chipGeo(1,11),chipGeo(9,9),noodleGeo(0),cabbageGeo(3),blobGeo(5,1,.35),ice.g,noodleGeo(1),noodleGeo(2),chipGeo(13,8)]
+    const mm=[chip,chip,noodle,leaf,meat,ice.mat,noodle,noodle,chip]
     this.counts = new Uint16Array(geos.length)
     this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
       transparent:true, depthWrite:false,
@@ -136,14 +143,19 @@ export class Debris {
     const th = kind === 0 ? 0.004 + 0.009 * (o.thick ?? 0.6) : kind === 1 ? size * 0.75 : kind === 2 ? size * 0.2 : kind === 3 ? size * 0.55 : size * 1.0
     it.th = th
     if (kind===1) it.slot = it.id%3===0 ? 2 : 5+it.id%3
-    if (kind===2 && v) it.slot = 8
+    // 一部は葉の形が残らない炭化片。食材としての種類・当たり判定・回収点は変えない
+    if (kind===2 && this.spawned[2]%5>=2) it.slot=8
     it.roll = 0
     it.peel = kind===0 ? 1 : 0
     const c = this._c
-    if (kind === 0) { const g = 0.013 + Math.random() * 0.045; c.setRGB(g * 1.34, g * .87, g * .66) }
-    else if (kind === 1) { const t = Math.random(); c.setRGB(0.76 - t * 0.38, 0.39 - t * 0.24, 0.13 - t * 0.09) }
-    else if (kind === 2) { const t = Math.random(); c.setRGB(0.42 + t * 0.23, 0.56 + t * 0.11, 0.17 + t * 0.09) }
-    else if (kind === 3) { const t = Math.random(); c.setRGB(0.3 - t * 0.1, 0.1, 0.05) }
+    if (kind === 0) { const g = 0.013 + Math.random() * 0.045; c.setRGB(g * 1.02, g * .86, g * .73) }
+    else if (kind === 1) { const t = Math.random(); c.setRGB(.17-.105*t, .093-.06*t, .052-.035*t) }
+    else if (kind === 2) {
+      const t = Math.random()
+      if (it.slot===8) c.setRGB(.021+.019*t,.016+.01*t,.012+.007*t)
+      else c.setRGB(.124+.043*t, .115+.087*t, .064+.029*t)
+    }
+    else if (kind === 3) { const t = Math.random(); c.setRGB(.137-.065*t,.064-.024*t,.039-.012*t) }
     else c.setRGB(1, 1, 1)
     it.cr = c.r; it.cg = c.g; it.cb = c.b
     it.damp = kind === 0 ? 6.5 : kind === 1 ? 11 : kind === 2 ? 10 : kind === 3 ? 9 : 1.1
@@ -256,8 +268,13 @@ export class Debris {
       const lift=Math.sin(it.peel*Math.PI)
       const roll=lift*.96+it.roll*(.38+.4*it.asp)
       if (it.kind === 0) { sx = it.r * k; sz = it.r * it.asp * k; sy = it.th*1.24; y += sy*.52 + it.r*(lift*.62+roll*.54) }
-      else if (it.kind === 1) { sx = it.r * k; sy = it.r * .88 * k; sz = it.r * k * it.asp; y += it.r * .105 }
-      else if (it.kind === 2) { sx = it.r * 1.34 * k; sy = it.r * .91 * k; sz = it.r * 1.16 * k * it.asp; y += it.r * .13 }
+      else if (it.kind === 1) {
+        const flat=it.id%2===0 && it.stick>0
+        sx=it.r*k; sy=sx*(flat ? .24 : .88); sz=sx*it.asp
+        y+=sy*.087+.0006
+      }
+      else if (it.kind === 2 && mi===8) { sx=it.r*k; sy=sx*.21; sz=sx*it.asp*.85; y+=sy*.61 }
+      else if (it.kind === 2) { sx=it.r*1.21*k; sy=it.r*(.46+.5*it.asp)*k; sz=it.r*k*it.asp*it.asp; y+=it.r*.08 }
       else if (it.kind === 3) { sx = it.r * k; sy = it.r * 0.55 * k; sz = it.r * 0.9 * k; y += it.r * 0.5 }
       else { sx = it.r * k * 1.1; sy = it.r * k * 0.95; sz = it.r * k; y += sy * 0.5 }
       e.set(it.tx+roll*.24, it.rot, it.tz+roll, 'YXZ'); q.setFromEuler(e); p.set(it.x, y, it.z); s.set(sx, sy, sz)
@@ -266,7 +283,7 @@ export class Debris {
       mesh.setColorAt(idx, col)
       if (!it.falling) {
         e.set(0,it.rot,0); q.setFromEuler(e)
-        s.set(sx*1.55,1,sz*(it.kind===1 ? .83 : 1.55))
+        s.set(sx*1.55,1,sz*(it.kind===1 ? .55 : it.kind===2 ? .9 : 1.55))
         p.set(it.x+.005,surface ? .005 : .001,it.z+.006)
         this.shade.setMatrixAt(shadows++,m.compose(p,q,s))
       }

@@ -1,12 +1,12 @@
 // 鉄板掃除シミュレーター（Scrape It Clean）。GameController / InputManager / CameraController / ToolController / UI をここにまとめる。
 window.__jsUp = true
 import * as THREE from 'three'
-import { Dirt, PW, PD } from './dirt.js?v=4'
-import { Debris, SLOT } from './debris.js?v=4'
-import { Particles } from './particles.js?v=4'
-import { Fluid } from './fluid.js?v=4'
-import { Aud } from './audio.js?v=4'
-import * as S from './scene.js?v=4'
+import { Dirt, PW, PD } from './dirt.js?v=5'
+import { Debris, SLOT } from './debris.js?v=5'
+import { Particles } from './particles.js?v=5'
+import { Fluid } from './fluid.js?v=5'
+import { Aud } from './audio.js?v=5'
+import * as S from './scene.js?v=5'
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -40,14 +40,14 @@ const canvas = $('#c')
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'hi', powerPreference: 'high-performance' })
 renderer.setClearColor(0x0a0b10)
 renderer.outputColorSpace = THREE.SRGBColorSpace
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .91
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x0a0b10, 7, 15)
 const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40)
 const { maps, ready: texturesReady } = S.loadSurfaces()
 const high = quality !== 'lo'
 const glowTex = S.glowTexture()
 const stall = S.buildStall(scene, glowTex, maps, high)
-// 夜の屋台の明かり: 奥の蛍光灯から鉄板を斜めに照らす暖色（key）。磨いた所にだけ強い照り返しが出る
+// 夜の屋台の明かり: 鉄板を斜めに照らす暖色の作業灯と裸電球
 scene.add(new THREE.HemisphereLight(0xb6cae8, 0x422517, 0.59))
 const key = new THREE.SpotLight(0xffdfb5, 1.38, 9, 0.8, 0.85, 1.6); key.position.set(0.15, 1.75, -1.25); key.target.position.set(0, 0, 0.25); scene.add(key, key.target)
 const lamps = [[-0.9, 1.45, 0.15, 0.9], [0.95, 1.5, -0.35, 0.9], [0.1, 1.6, 0.9, 0.5]].map(([x, y, z, i]) => { const l = new THREE.PointLight(0xffd6a6, i, 7, 2); l.position.set(x, y, z); scene.add(l); return l })
@@ -497,6 +497,8 @@ async function boot() {
   dirt.reset(qs.get('seed') ? +qs.get('seed') : 7); fluid.reset(); for (const f of dirt.foodSpec) debris.spawn(f.kind, f.x, f.z, f.size, { rot: f.rot, stuck: true })
   step(70); await texturesReady
   scene.environment = S.buildEnv(renderer, maps.night)
+  // 鉄板だけに envMapIntensity を効かせるため同じ PMREM を明示指定
+  plate.material.envMap = scene.environment
   requestAnimationFrame(frame)
   await tick()
   G.uiTop = 0; G.uiBot = 150; fitCamera(); packTextures(true)

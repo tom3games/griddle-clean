@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import * as THREE from 'three'
-import { Dirt } from './js/dirt.js?v=4'
-import { Fluid } from './js/fluid.js?v=4'
-import { Debris } from './js/debris.js?v=4'
-import { Particles } from './js/particles.js?v=4'
-import { makePlateMaterial } from './js/scene.js?v=4'
+import { Dirt } from './js/dirt.js?v=5'
+import { Fluid } from './js/fluid.js?v=5'
+import { Debris } from './js/debris.js?v=5'
+import { Particles } from './js/particles.js?v=5'
+import { makePlateMaterial } from './js/scene.js?v=5'
 
 const html=readFileSync('index.html','utf8')
 for (const id of ['start','bStart','result','rbtns','bAgain','bShare','bDone','hud','qLo','qHi']) {
@@ -15,8 +15,8 @@ for (const id of ['start','bStart','result','rbtns','bAgain','bShare','bDone','h
 }
 for (const file of ['index.html',...readdirSync('js').map(name=>'js/'+name)]) {
   const code=readFileSync(file,'utf8')
-  for (const match of code.matchAll(/\?v=(\d+)/g)) assert.equal(match[1],'4',file)
-  for (const match of code.matchAll(/from '(\.\/[^']+)'/g)) assert(match[1].endsWith('?v=4'),file)
+  for (const match of code.matchAll(/\?v=(\d+)/g)) assert.equal(match[1],'5',file)
+  for (const match of code.matchAll(/from '(\.\/[^']+)'/g)) assert(match[1].endsWith('?v=5'),file)
 }
 
 const files=readdirSync('tex').filter(s=>!s.startsWith('.'))
@@ -33,14 +33,49 @@ for (const q of ['lo','hi']) {
   const drops=new Particles(scene,high ? 520 : 260,false)
   const resources=()=>scene.children.flatMap(o=>[o,o.geometry,o.material,o.material.bumpMap,o.instanceMatrix])
   const initial=resources()
+  // 剥離判定と無関係な溝が区画の中にも通り、両側の傾きが深さに対応している
+  d.reset(7)
+  const relief=d.b3.slice()
+  let inside=0
+  for (let i=d.W+1;i<d.N-d.W-1;i++) {
+    if (i%d.W===0 || i%d.W===d.W-1) continue
+    const k=i*4
+    assert.equal(relief[k+1],128+((relief[k+4]-relief[k-4])>>1))
+    assert.equal(relief[k+2],128+((relief[k+4*d.W]-relief[k-4*d.W])>>1))
+    if (relief[k]>80 && d.thick[i]>.4 &&
+        [-1,1,-d.W,d.W].every(j=>d.plateId[i+j]===d.plateId[i])) inside++
+  }
+  assert(inside>100)
   const blade={active:true,x:0,z:0,px:-.035,pz:0,hx:1,hz:0,hw:.12,speed:1}
   for(let round=0;round<10;round++) {
     d.reset(7+round)
+    if (!round) assert.deepEqual(d.b3,relief)
+    else assert.notDeepEqual(d.b3,relief)
     fluid.reset()
     debris.clear()
     drops.clear()
     for(const f of d.foodSpec) debris.spawn(f.kind,f.x,f.z,f.size,{rot:f.rot,stuck:true})
     assert.equal(debris.alive,78)
+    assert.deepEqual(debris.spawned,[0,40,22,16,0])
+    assert.equal(debris.remaining().w,314)
+    debris.sync()
+    const leaves=debris.meshes.filter(m=>m.material.transparent && m.geometry.type==='PlaneGeometry')
+    assert.equal(leaves.reduce((sum,m)=>sum+m.count,0),10)
+    for (const m of leaves) {
+      const colors=m.geometry.attributes.color
+      assert.equal(colors.itemSize,4)
+      assert(colors.array.some((v,i)=>i%4===3 && v<.6))
+    }
+    let flat=0
+    const scale=new THREE.Vector3(), matrix=new THREE.Matrix4()
+    for (const m of debris.meshes.filter(m=>m.geometry.type==='TubeGeometry')) {
+      for (let i=0;i<m.count;i++) {
+        m.getMatrixAt(i,matrix)
+        scale.setFromMatrixScale(matrix)
+        if (scale.y<.4*scale.x) flat++
+      }
+    }
+    assert.equal(flat,20)
     d.pack()
     assert(d.b2.every((v,k)=>k%4<2 || v===128))
     const s=d.scrape(-.4,0,.4,0,1,0,.12,{speed:1,K:8,power:1,erode:1,dust:1,thin:.5,grease:.1,sauce:.18})

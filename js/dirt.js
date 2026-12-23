@@ -16,6 +16,51 @@ class Noise {
   fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * this.s(x * f, y * f); n += a; a *= 0.5; f *= 2.03 } return s / n }
 }
 
+// 表示用のひび。剥離判定の区画とは独立に走らせ、リセット時にだけ溝の深さと傾きを焼く。
+// b3 の R は深さ、GB は左右・前後の高低差、A は焦げの膨らみと油のむら。
+function bakeCracks(S, W, H, seed) {
+  const R = rng(seed ^ 0x72b510ef)
+  const trace = (x,y,angle,length,width,depth,level) => {
+    const heading=angle
+    for (let i=0; i<length; i++) {
+      // 既に深い割れに達した枝はそこで止める
+      if (i>4 && S[(Math.floor(y)*W+Math.floor(x))*4]>210) break
+      const t=i/length, taper=1-t*t
+      const radius=.67+width*taper*(.65+.55*R())
+      const h=depth*taper*(.73+.27*R())
+      const x0=Math.max(0,Math.ceil(x-radius)), x1=Math.min(W-1,x+radius)
+      const y0=Math.max(0,Math.ceil(y-radius)), y1=Math.min(H-1,y+radius)
+      for (let b=y0; b<=y1; b++) for (let a=x0; a<=x1; a++) {
+        const f=Math.max(0,1-((x-a)*(x-a)+(y-b)*(y-b))/(radius*radius))
+        const k=(b*W+a)*4
+        S[k]=Math.max(S[k],255*h*f*f)
+      }
+      if (level && t<.8 && R()<.075) {
+        const side=(R()<.5 ? -1 : 1)*(.57+R())
+        trace(x,y,angle+side,length*(.16+.38*R()),width*.48,depth*.72,level-1)
+      }
+      if (i%5===0) angle=.62*angle+.38*heading+(R()-.5)*1.24
+      const step=angle+(R()-.5)*.84
+      x+=.81*Math.cos(step)
+      y+=.81*Math.sin(step)
+      if (x<0 || y<0 || x>=W || y>=H) break
+    }
+  }
+  const scale=W/480
+  for (let i=0; i<305; i++) {
+    const x=R()*W,y=R()*H, angle=R()*6.283, size=R()**2
+    const len=(8+size*65)*scale, width=(.36+size*1.15)*scale
+    const depth=.47+.51*R()
+    trace(x,y,angle,len,width,depth,2)
+    trace(x,y,angle+2.45+R(),len*.54,width,depth,1)
+  }
+  for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
+    const k=(y*W+x)*4
+    S[k+1]=128+((S[x<W-1 ? k+4 : k]-S[x ? k-4 : k])>>1)
+    S[k+2]=128+((S[y<H-1 ? k+4*W : k]-S[y ? k-4*W : k])>>1)
+  }
+}
+
 // 刃の端ほど薄い膜が残り、刃の欠け（細い筋）でも少し残る。削り跡の縁をまっすぐにしないため
 const _bn = new Float32Array(512); { const R = rng(99); for (let i = 0; i < 512; i++) _bn[i] = R() }
 // なめらかな値ノイズ（セルごとの乱数だと寄った時に四角い点が見えるため）。周期 64
@@ -69,20 +114,17 @@ export class Dirt {
     const S = this.b3, plateId = this.plateId, cnt = new Int32Array(P + 1)
     const prand = new Float32Array(P); for (let p = 0; p < P; p++) prand[p] = R()
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i0 = Math.floor(x / cw), j0 = Math.floor(y / ch); let f1 = 1e9, f2 = 1e9, id = 0
+      const i0 = Math.floor(x / cw), j0 = Math.floor(y / ch); let f1 = 1e9, id = 0
       for (let j = Math.max(0, j0 - 1); j <= Math.min(CY - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(CX - 1, i0 + 1); i++) {
         const p = j * CX + i, dx = x + 0.5 - px[p], dy = y + 0.5 - py[p], d = Math.sqrt(dx * dx + dy * dy)
-        if (d < f1) { f2 = f1; f1 = d; id = p } else if (d < f2) f2 = d
+        if (d < f1) { f1 = d; id = p }
       }
       const o = (y * W + x) * 4, k = y * W + x
       plateId[k] = id; cnt[id]++
-      S[o] = Math.min(255, (f2 - f1) * 12)
-      S[o + 1] = prand[id] * 255
-      // 金属のひっかき傷（横向きの細い筋＋ランダムな細かい傷）
-      const sc = noise.s(x * 0.4, y * 0.4) * 0.5 + noise.s(x * 1.3, y * 1.3) * 0.5
-      S[o + 2] = sc * 255
-      S[o + 3] = noise.fbm(x * 0.012 + 40, y * 0.012 + 9, 3) * 255
+      S[o] = 0
+      S[o+3] = noise.fbm(x*.059+40,y*.059+9,4)*255
     }
+    bakeCracks(S,W,H,seed)
     this.P = P; this.plateCount = cnt
     if (!this.popSlots) this.popSlots = Array.from({length:P},()=>({x:0,z:0,area:0,thick:0}))
     // CSR（板ごとのセル一覧）

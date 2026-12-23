@@ -1,6 +1,6 @@
 // 水・汚水・泡・温度（LiquidSystem / TemperatureSystem）。2Dグリッドの水分マップを、使う所だけ（区画ごと）進める。
-import { PW, PD } from './dirt.js?v=4'
-import { SLOT } from './debris.js?v=4'
+import { PW, PD } from './dirt.js?v=5'
+import { SLOT } from './debris.js?v=5'
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const BS = 16
 
